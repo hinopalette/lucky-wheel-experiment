@@ -28,6 +28,11 @@ let checkTimer = null;
 let debugTimer = null;
 let animationFrame = null;
 
+// 最初の有効操作から終了までの分析用データ
+const gestureEvents = [];
+const stateSamples = [];
+const motionSamples = [];
+
 
 // ==================================
 // DOM
@@ -180,6 +185,35 @@ function updateDebug() {
 }
 
 // ==================================
+// 分析用の状態記録（時刻は最初の有効操作からのms）
+// ==================================
+
+function recordStateSample(now, source) {
+  if (gameState !== "playing") {
+    return;
+  }
+
+  stateSamples.push({
+    timeMs: now - firstGestureTime,
+    source: source,
+    gestureCount: gestureCount,
+    angleDeg: currentAngle,
+    angularVelocityDegPerSec: angularVelocity,
+    motionLevel: condition.inputType === "shake" ? motionLevel : null,
+    sinceLastGestureMs: now - lastGestureTime,
+    lastGestureTimeMs: lastGestureTime - firstGestureTime,
+    lastShakeTimeMs: Number.isFinite(lastShakeTime)
+      ? lastShakeTime - firstGestureTime : null,
+    lastTapTimeMs: Number.isFinite(lastTapTime)
+      ? lastTapTime - firstGestureTime : null,
+    lastMovementTimeMs: Number.isFinite(lastMovementTime)
+      ? lastMovementTime - firstGestureTime : null,
+    interactionTimeMs: lastGestureTime - firstGestureTime
+  });
+}
+
+
+// ==================================
 // ShakeとTouchに共通の有効入力登録
 // ==================================
 
@@ -197,6 +231,8 @@ function registerGesture(now) {
   lastGestureTime = now;
   gestureCount++;
 
+  const velocityBefore = angularVelocity;
+
   // 有効入力ごとに一定の角速度を加算
   angularVelocity = Math.min(
     angularVelocity + ANGULAR_IMPULSE,
@@ -205,6 +241,14 @@ function registerGesture(now) {
 
   status.textContent =
     "ルーレット回転中！";
+
+  gestureEvents.push({
+    timeMs: now - firstGestureTime,
+    gestureCount: gestureCount,
+    angularVelocityBeforeDegPerSec: velocityBefore,
+    angularVelocityAfterDegPerSec: angularVelocity
+  });
+  recordStateSample(now, "gesture");
 
   updateDebug();
 }
@@ -270,6 +314,9 @@ function finishGame() {
     return;
   }
 
+  const finishedAt = performance.now();
+  // 終了処理で角速度を0にする前の状態を残す。
+  recordStateSample(finishedAt, "finish");
   gameState = "finished";
 
   clearInterval(checkTimer);
@@ -319,4 +366,26 @@ function finishGame() {
   setTimeout(() => {
     resultModal.classList.add("visible");
   }, REWARD_REVEAL_DELAY_MS);
+
+  // ブラウザ内に保持する。再読み込みやタブ終了で消えるため、事前に取り出す。
+  window.experimentData = {
+    schemaVersion: 1,
+    timeOrigin: "first_valid_gesture",
+    nominalStateIntervalMs: 200,
+    units: {
+      time: "ms",
+      angle: "deg",
+      angularVelocity: "deg/s",
+      acceleration: "m/s^2",
+      accelerationDifference: "m/s^2",
+      motionLevel: "m/s^2"
+    },
+    summary: record,
+    finishedAtMs: finishedAt - firstGestureTime,
+    gestureEvents: gestureEvents,
+    stateSamples: stateSamples,
+    motionSamples: motionSamples
+  };
+  console.log("Experiment time series:", JSON.stringify(window.experimentData));
+
 }

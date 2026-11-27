@@ -70,7 +70,10 @@ async function startGame() {
     );
 
     debugTimer = setInterval(
-      updateDebug,
+      () => {
+        updateDebug();
+        recordStateSample(performance.now(), "interval");
+      },
       200
     );
 

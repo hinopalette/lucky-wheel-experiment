@@ -62,6 +62,16 @@ function handleMotion(event) {
     lastShakeTime = now;
     registerGesture(now);
   }
+
+  // 最初の有効Shakeを含め、操作中の全センサーイベントを記録する。
+  if (gameState === "playing") {
+    motionSamples.push({
+      timeMs: now - firstGestureTime,
+      accelerationIncludingGravity: current,
+      accelerationDifference: { x: dx, y: dy, z: dz },
+      motionLevel: delta
+    });
+  }
 }
 
 // clickだけを使用し、タッチイベントとの二重登録を防ぐ。
