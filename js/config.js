@@ -3,7 +3,9 @@
 // 開発・動作確認用の条件切替
 const CONDITIONS = {
   s_c: { id: "shake_certain", inputType: "shake", rewardCertainty: "certain" },
-  t_c: { id: "touch_certain", inputType: "touch", rewardCertainty: "certain" }
+  t_c: { id: "touch_certain", inputType: "touch", rewardCertainty: "certain" },
+  s_uc: { id: "shake_uncertain", inputType: "shake", rewardCertainty: "uncertain" },
+  t_uc: { id: "touch_uncertain", inputType: "touch", rewardCertainty: "uncertain" }
 };
 
 const conditionCode =
@@ -46,3 +48,6 @@ const FRICTION = 2.2;
 
 // この速度以下になったら停止
 const STOP_VELOCITY = 3;
+
+// 終了時のロゴ表示から結果ポップアップまでの待機時間
+const REWARD_REVEAL_DELAY_MS = 1000;

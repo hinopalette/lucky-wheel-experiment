@@ -238,6 +238,29 @@ function checkInactivity() {
 
 
 // ==================================
+// 終了角度に応じた報酬ロゴの表示
+// ==================================
+
+function showRewardLogos(finalAngle) {
+  if (condition.rewardCertainty === "uncertain") {
+    // 針は上向きが0度で時計回り。0度は右、180度は左に含める。
+    const angle = ((finalAngle % 360) + 360) % 360;
+    const pointsRight = angle < 180;
+
+    document.getElementById("cokeLogo").setAttribute(
+      "x", pointsRight ? "159" : "77"
+    );
+    document.getElementById("spriteLogo").setAttribute(
+      "x", pointsRight ? "77" : "159"
+    );
+    document.getElementById("spriteLogo").setAttribute("visibility", "visible");
+  }
+
+  document.getElementById("rewardLogos").setAttribute("visibility", "visible");
+}
+
+
+// ==================================
 // ゲーム終了
 // ==================================
 
@@ -269,7 +292,7 @@ function finishGame() {
   // 針の最終位置は自然な角度のまま保持
   setPointerAngle(currentAngle);
 
-  resultModal.classList.add("visible");
+  showRewardLogos(currentAngle);
 
   status.textContent = "";
   startButton.style.display = "none";
@@ -291,4 +314,8 @@ function finishGame() {
     "Experiment record:",
     record
   );
+
+  setTimeout(() => {
+    resultModal.classList.add("visible");
+  }, REWARD_REVEAL_DELAY_MS);
 }

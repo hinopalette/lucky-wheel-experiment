@@ -85,9 +85,21 @@ async function startGame() {
 
 if (!condition) {
   status.textContent =
-    "指定された条件は未対応です。URLのconditionにs_cまたはt_cを指定してください。";
+    "指定された条件は未対応です。URLのconditionにs_c、t_c、s_uc、t_ucのいずれかを指定してください。";
   startButton.disabled = true;
 } else {
+  // 報酬の説明と背景は、操作方法から独立して切り替える。
+  document.getElementById("rewardInstruction").textContent =
+    condition.rewardCertainty === "certain"
+      ? "無料でコーラを獲得できます！"
+      : "無料でコーラかスプライトのどちらかを獲得できます！";
+
+  if (condition.rewardCertainty === "uncertain") {
+    document.getElementById("wheelBackground").setAttribute(
+      "fill", "url(#uncertainBackground)"
+    );
+  }
+
   if (condition.inputType === "touch") {
     document.getElementById("inputInstruction").textContent =
       "タップして";

@@ -22,12 +22,21 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 
   <p class="instruction">
     <span id="inputInstruction">iPhoneを振って</span><br>
-    ルーレットを回してください
+    ルーレットを回してください<br>
+    <span id="rewardInstruction">無料でコーラを獲得できます！</span>
   </p>
 
   <div class="wheel-area">
     <svg viewBox="0 0 300 295"
          xmlns="http://www.w3.org/2000/svg">
+
+      <defs>
+        <!-- 左右を異なる色の半円にする。背景自体は回転させない -->
+        <linearGradient id="uncertainBackground" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="50%" stop-color="#ffb74d"/>
+          <stop offset="50%" stop-color="#fff0a8"/>
+        </linearGradient>
+      </defs>
 
       <!-- 台座 -->
       <rect x="111" y="258"
@@ -47,10 +56,20 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 
       <g id="lights"></g>
 
-      <circle cx="150" cy="137" r="82"
+      <circle id="wheelBackground" cx="150" cy="137" r="82"
               fill="#fff0a8"
               stroke="#f4b93d"
               stroke-width="2"/>
+
+      <!-- 終了時だけ表示する。SVGの描画順により針の背面に配置 -->
+      <g id="rewardLogos" visibility="hidden" pointer-events="none">
+        <image id="cokeLogo" href="assets/coke-logo.png"
+               x="118" y="125" width="64" height="24"
+               preserveAspectRatio="xMidYMid meet"/>
+        <image id="spriteLogo" href="assets/sprite-logo.png"
+               x="77" y="125" width="64" height="24"
+               preserveAspectRatio="xMidYMid meet" visibility="hidden"/>
+      </g>
 
       <!-- 回転する針 -->
       <g id="pointer">
