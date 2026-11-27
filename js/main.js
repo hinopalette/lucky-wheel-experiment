@@ -90,7 +90,7 @@ if (!condition) {
 } else {
   if (condition.inputType === "touch") {
     document.getElementById("inputInstruction").textContent =
-      "ルーレットをタップして";
+      "タップして";
     startButton.textContent = "ゲームを開始";
     wheelArea.classList.add("touch-input");
     updateDebug();
