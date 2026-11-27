@@ -8,12 +8,24 @@ const CONDITIONS = {
   t_uc: { id: "touch_uncertain", inputType: "touch", rewardCertainty: "uncertain" }
 };
 
-const conditionCode =
+let conditionCode = window.ParticipantFlowEnabled ? null :
   new URLSearchParams(window.location.search).get("condition") ?? "s_c";
 
-const condition = Object.prototype.hasOwnProperty.call(CONDITIONS, conditionCode)
+let condition = Object.prototype.hasOwnProperty.call(CONDITIONS, conditionCode)
   ? CONDITIONS[conditionCode]
   : null;
+
+// 参加フローはサーバーの割当を受け取ってから表示と入力を有効にする。
+function setAssignedCondition(progress) {
+  const assigned = CONDITIONS[progress.condition_code];
+  if (!window.ParticipantFlowEnabled || !assigned ||
+      assigned.inputType !== progress.input_type ||
+      assigned.rewardCertainty !== progress.reward_certainty) {
+    throw new Error("サーバーの割当条件を確認できません。");
+  }
+  conditionCode = progress.condition_code;
+  condition = assigned;
+}
 
 // ==================================
 // 設定

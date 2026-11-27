@@ -13,7 +13,7 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 <body>
 
-<div class="app">
+<div class="app" id="gameApp" hidden>
 <main>
 
   <h1 class="game-title">
@@ -140,6 +140,7 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
   <button id="retrySaveButton" type="button" hidden>再送信</button>
   <button id="duplicateSaveButton" type="button" hidden>同じデータの再送を確認</button>
   <button id="newTestParticipantButton" type="button">新しいテスト参加者へ切替</button>
+  <a id="participantProgressLink" href="participate.html" hidden>参加フローの進捗を確認</a>
 </details>
 
 <script src="js/public-config.js"></script>
@@ -147,6 +148,7 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="js/data.js"></script>
 <script src="js/session.js"></script>
 <script src="js/config.js"></script>
+<script src="js/experiment.js"></script>
 <script src="js/game.js"></script>
 <script src="js/input.js"></script>
 <script src="js/main.js"></script>

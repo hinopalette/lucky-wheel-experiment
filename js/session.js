@@ -20,7 +20,8 @@ window.TestSession = (() => {
   }
 
   async function progress() {
-    const value = await window.TestConnection.rpc("get_my_progress");
+    const value = await window.TestConnection.rpc(window.ParticipantFlowEnabled
+      ? "get_flow_test_progress" : "get_my_progress");
     if (value.registered && value.run_mode !== "test") {
       throw new Error("保存テストはtestモードの参加者だけが利用できます。");
     }
@@ -39,6 +40,32 @@ window.TestSession = (() => {
     return value;
   }
 
+  async function enrollRandom() {
+    if (!window.ParticipantFlowEnabled) throw new Error("参加フローから登録してください。");
+    // test限定の入口が、既存enroll_participantを同じトランザクションで呼ぶ。
+    return window.TestConnection.rpc("enroll_flow_test_participant", {
+      p_consent_given: true,
+      p_consent_version: window.SaveTestConfig.consentVersion
+    });
+  }
+
+  async function lockPage(onReady, onRelease = () => {}) {
+    if (!navigator.locks) throw new Error("Web Locks対応のSafariまたはChromeを使用してください。");
+    await navigator.locks.request(`lucky-wheel-save-test-${window.SaveTestConfig.projectRef}`,
+      { ifAvailable: true }, async lock => {
+        if (!lock) throw new Error("別タブが使用中です。同じサイトのテスト画面を閉じて再読み込みしてください。");
+        const lifetime = new Promise(resolve => {
+          window.addEventListener("pagehide", resolve, { once: true });
+        });
+        try {
+          await onReady();
+          await lifetime;
+        } finally {
+          onRelease();
+        }
+      });
+  }
+
   async function switchParticipant() {
     // 操作中・送信中の検査は画面側でも行い、最後に永続化データを再確認する。
     if ((await window.TestData.listPending()).length !== 0) {
@@ -50,5 +77,5 @@ window.TestSession = (() => {
     // 次の明示的な「テスト参加者を準備」操作まで新しい匿名ユーザーを作らない。
   }
 
-  return { getUser, signIn, progress, enroll, switchParticipant };
+  return { getUser, signIn, progress, enroll, enrollRandom, switchParticipant, lockPage };
 })();

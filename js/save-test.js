@@ -1,8 +1,9 @@
 "use strict";
 
-// 接続しない従来の開発URLも利用できる。save_test=1のときだけ認証・保存する。
+// 条件指定テストと、サーバー割当の参加フローで保存・再送を共通利用する。
 window.SaveTest = (() => {
-  const enabled = new URLSearchParams(window.location.search).get("save_test") === "1";
+  const randomFlow = window.ParticipantFlowEnabled;
+  const enabled = window.ConnectedGameEnabled;
   let ready = false;
   let busy = false;
   let participant = null;
@@ -22,6 +23,7 @@ window.SaveTest = (() => {
   const retryButton = document.getElementById("retrySaveButton");
   const duplicateButton = document.getElementById("duplicateSaveButton");
   const newButton = document.getElementById("newTestParticipantButton");
+  const progressLink = document.getElementById("participantProgressLink");
 
   function updateButtons() {
     prepareButton.disabled = busy || !tabLockHeld;
@@ -30,10 +32,15 @@ window.SaveTest = (() => {
     duplicateButton.disabled = busy;
     duplicateButton.hidden = !canVerifyDuplicate;
     newButton.disabled = busy || !tabLockHeld || !!finishedGame || !!memoryEnvelope || !!pendingEnvelope;
+    if (randomFlow) {
+      prepareButton.hidden = true;
+      newButton.hidden = true;
+      consent.parentElement.hidden = true;
+    }
   }
 
   function showState(label, text) {
-    heading.textContent = `保存テスト・${label}`;
+    heading.textContent = `${randomFlow ? "参加フローテスト" : "保存テスト"}・${label}`;
     message.textContent = text;
     updateButtons();
   }
@@ -48,6 +55,13 @@ window.SaveTest = (() => {
     if (value.run_mode !== "test") throw new Error("テスト参加者だけが利用できます。");
     participant = value;
     showParticipant();
+    if (randomFlow) {
+      window.ExperimentFlow.validate(value);
+      if (!condition) {
+        setAssignedCondition(value);
+        renderCondition();
+      }
+    }
     if (value.condition_code !== conditionCode) {
       throw new Error(`登録済みの条件は${value.condition_code}です。そのURLで開くか、新しいテスト参加者へ切り替えてください。`);
     }
@@ -80,11 +94,19 @@ window.SaveTest = (() => {
       throw new Error("未送信データの認証情報を復元できません。データを保持しているため、ブラウザのデータを削除しないでください。");
     }
     if (!user) {
+      if (randomFlow) {
+        window.location.replace(window.ExperimentFlow.entryUrl);
+        return;
+      }
       showState("準備", "テスト用データの保存を確認し、「テスト参加者を準備」を押してください。");
       return;
     }
     const value = await window.TestSession.progress();
     if (!value.registered) {
+      if (randomFlow) {
+        window.location.replace(window.ExperimentFlow.entryUrl);
+        return;
+      }
       showState("準備", "認証情報を復元しました。条件を登録するには確認欄をチェックして準備してください。");
       return;
     }
@@ -92,6 +114,10 @@ window.SaveTest = (() => {
     showParticipant();
     if (pendingEnvelope) {
       showState("未送信データあり", `確定済みデータ ${pendingEnvelope.rawBytes.toLocaleString()} bytesを再送できます。ゲームの再実施は不要です。`);
+      return;
+    }
+    if (randomFlow && window.ExperimentFlow.decide(value, false) !== "game") {
+      window.location.replace(window.ExperimentFlow.entryUrl);
       return;
     }
     if (value.experiment_status === "game_saved" || value.experiment_status === "completed") {
@@ -107,6 +133,7 @@ window.SaveTest = (() => {
       return;
     }
     validateParticipant(value);
+    if (randomFlow) document.getElementById("gameApp").hidden = false;
     await window.TestData.checkStorage();
     ready = true;
     startButton.disabled = false;
@@ -165,6 +192,7 @@ window.SaveTest = (() => {
     finishedGame = null;
     pendingEnvelope = null;
     canVerifyDuplicate = true;
+    if (randomFlow) progressLink.hidden = false;
     showState("保存成功", text);
   }
 
@@ -225,26 +253,15 @@ window.SaveTest = (() => {
     newButton.addEventListener("click", () => act(switchParticipant));
     showState("準備中", "一時保存データと認証情報を確認しています。");
     // 同じ認証情報を使う別タブでの参加者切替・開始の競合を防ぐ。
-    if (!navigator.locks) {
-      showState("確認が必要です", "保存テストにはWeb Locks対応のSafariまたはChromeを使用してください。");
-      return;
-    }
-    navigator.locks.request(`lucky-wheel-save-test-${window.SaveTestConfig.projectRef}`,
-      { ifAvailable: true }, async lock => {
-        if (!lock) {
-          showState("別タブが使用中です", "同じサイトの保存テストを開いている別タブを閉じ、このページを再読み込みしてください。");
-          return;
-        }
-        tabLockHeld = true;
-        await act(restore);
-        // ページが破棄されるまで認証・保存の操作権を保持する。
-        await new Promise(resolve => {
-          window.addEventListener("pagehide", resolve, { once: true });
-        });
-        tabLockHeld = false;
-        ready = false;
-        startButton.disabled = true;
-      }).catch(error => showState("確認が必要です", error.message));
+    window.TestSession.lockPage(async () => {
+      tabLockHeld = true;
+      await act(restore);
+    }, () => {
+      tabLockHeld = false;
+      ready = false;
+      startButton.disabled = true;
+    }).catch(error => showState(error.message.startsWith("別タブ")
+      ? "別タブが使用中です" : "確認が必要です", error.message));
     // BFCacheで戻ったページも、ロックとサーバー進捗を再取得する。
     window.addEventListener("pageshow", event => {
       if (event.persisted) window.location.reload();

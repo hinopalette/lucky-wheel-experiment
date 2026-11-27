@@ -16,6 +16,7 @@ class Element {
     this.textContent = ''; this.innerHTML = ''; this.disabled = false;
     this.hidden = false; this.checked = false; this.open = true; this.style = {};
     this.attributes = {}; this.listeners = new Map(); this.classList = {add() {}};
+    this.parentElement = {hidden:false};
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   appendChild() {}
@@ -59,12 +60,13 @@ function page(code, server, options = {}) {
   const timers = [];
   const logs = [];
   const window = new Element();
-  window.location = {search: `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
-    reload() { window.reloaded = true; }};
+  window.location = {pathname: options.entry ? '/participate.html' : '/index.html',
+    search: options.search ?? `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
+    reload() { window.reloaded = true; }, replace(url) {window.redirected=url;}};
   window.isSecureContext = true;
-  window.supabase = {createClient: () => server.client};
+  window.supabase = {createClient: (...args) => server.createClient ? server.createClient(...args) : server.client};
   const sensor = {requestPermission: async () => { server.events.push('permission'); return 'granted'; }};
-  if (code.startsWith('s_')) window.DeviceMotionEvent = sensor;
+  if (code.startsWith('s_') || options.entry || options.search?.includes('participant_flow=1')) window.DeviceMotionEvent = sensor;
   const sandbox = {
     window, URL, URLSearchParams, Blob, crypto, AbortController,
     indexedDB: options.indexedDB ?? new IDBFactory(),
@@ -81,11 +83,13 @@ function page(code, server, options = {}) {
     },
     clearTimeout, console: {log: (...args) => logs.push(args)}
   };
-  if (code.startsWith('s_')) sandbox.DeviceMotionEvent = sensor;
+  if (window.DeviceMotionEvent) sandbox.DeviceMotionEvent = sensor;
   const context = vm.createContext(sandbox);
   const files = options.baseline
     ? ['config','game','input','main']
-    : ['public-config','supabase','data','session','config','game','input','main','save-test'];
+    : options.entry
+      ? ['public-config','supabase','data','session','config','experiment','participate']
+      : ['public-config','supabase','data','session','config','experiment','game','input','main','save-test'];
   for (const file of files) {
     const source = options.baseline
       ? require('node:child_process').execFileSync('git',['show',`HEAD:js/${file}.js`],{encoding:'utf8'})
@@ -342,7 +346,8 @@ async function main() {
       const updated=page(code,server);
       const before=await play(original,code),after=await play(updated,code);
       const {firstGestureLatencyMs,cumulativeAngleDeg,...summary}=after.summary;
-      assert.deepEqual(summary,before.summary);
+      const {firstGestureLatencyMs:oldLatency,cumulativeAngleDeg:oldAngle,...oldSummary}=before.summary;
+      assert.deepEqual(summary,oldSummary);
       assert.equal(updated.run('currentAngle'),original.run('currentAngle'));
       assert.equal(updated.run('angularVelocity'),original.run('angularVelocity'));
       await original.close();await updated.close();
@@ -350,4 +355,5 @@ async function main() {
     console.log('PASS regression: existing summary, pointer angle, inertia and finish timing in all conditions');
   } finally {await db.close();}
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports = {dependency, read, page, play, until, lockManager};
+if (require.main === module) main().catch(error=>{console.error(error);process.exitCode=1;});

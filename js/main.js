@@ -8,7 +8,7 @@ async function startGame() {
     return;
   }
 
-  if (window.SaveTestEnabled && !window.SaveTest?.ready) {
+  if (window.ConnectedGameEnabled && !window.SaveTest?.ready) {
     return;
   }
 
@@ -97,33 +97,43 @@ async function startGame() {
   }
 }
 
-if (!condition) {
-  status.textContent =
-    "指定された条件は未対応です。URLのconditionにs_c、t_c、s_uc、t_ucのいずれかを指定してください。";
-  startButton.disabled = true;
-} else {
-  // 報酬の説明と背景は、操作方法から独立して切り替える。
-  document.getElementById("rewardInstruction").innerHTML =
-    condition.rewardCertainty === "certain"
-      ? "無料でコーラを獲得できます！"
-      : "無料でコーラかスプライトのどちらかを<br>獲得できます！";
+function renderCondition() {
+  if (!condition) {
+    status.textContent =
+      "指定された条件は未対応です。URLのconditionにs_c、t_c、s_uc、t_ucのいずれかを指定してください。";
+    startButton.disabled = true;
+  } else {
+    // 報酬の説明と背景は、操作方法から独立して切り替える。
+    document.getElementById("rewardInstruction").innerHTML =
+      condition.rewardCertainty === "certain"
+        ? "無料でコーラを獲得できます！"
+        : "無料でコーラかスプライトのどちらかを<br>獲得できます！";
 
-  if (condition.rewardCertainty === "uncertain") {
-    document.getElementById("wheelBackground").setAttribute(
-      "fill", "url(#uncertainBackground)"
-    );
+    if (condition.rewardCertainty === "uncertain") {
+      document.getElementById("wheelBackground").setAttribute(
+        "fill", "url(#uncertainBackground)"
+      );
+    }
+
+    if (condition.inputType === "touch") {
+      document.getElementById("inputInstruction").textContent =
+        "タップして";
+      startButton.textContent = "ゲームを開始";
+      wheelArea.classList.add("touch-input");
+      updateDebug();
+    }
+
   }
-
-  if (condition.inputType === "touch") {
-    document.getElementById("inputInstruction").textContent =
-      "タップして";
-    startButton.textContent = "ゲームを開始";
-    wheelArea.classList.add("touch-input");
-    updateDebug();
-  }
-
-  startButton.addEventListener("click", startGame);
 }
 
+if (window.ParticipantFlowEnabled) {
+  // 割当取得前に既定条件の説明や背景を見せない。
+  document.getElementById("gameApp").hidden = true;
+} else {
+  document.getElementById("gameApp").hidden = false;
+  renderCondition();
+}
+if (condition || window.ParticipantFlowEnabled) startButton.addEventListener("click", startGame);
+
 // 保存テスト用スクリプトの読み込みが遅くても、未登録のまま開始させない。
-if (window.SaveTestEnabled) startButton.disabled = true;
+if (window.ConnectedGameEnabled) startButton.disabled = true;

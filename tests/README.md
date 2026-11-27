@@ -8,6 +8,7 @@ Node.js 22以降とnpmを用意し、リポジトリ外の一時ディレクト�
 mkdir -p /tmp/lucky-wheel-step4-tests
 npm install --prefix /tmp/lucky-wheel-step4-tests --no-audit --no-fund @electric-sql/pglite@0.6.1 fake-indexeddb@6.2.8
 STEP4_TEST_MODULES=/tmp/lucky-wheel-step4-tests/node_modules node tests/step4.test.cjs
+STEP4_TEST_MODULES=/tmp/lucky-wheel-step4-tests/node_modules node tests/step5.test.cjs
 ```
 
 すべての行が`PASS`となり、終了コードが0なら成功です。研究データやキーを渡す必要はありません。
@@ -25,3 +26,18 @@ STEP4_TEST_MODULES=/tmp/lucky-wheel-step4-tests/node_modules node tests/step4.te
 最後の比較は今回の変更前の`HEAD`を基準にします。将来ゲームの仕様を変更した際は、比較対象の見直しが必要です。
 
 実際のSafariのレイアウト、センサー、認証サーバー、JWTの署名検証、PostgREST、通信時間・容量上限はこのテストの対象外です。[手動確認手順](../supabase/STEP4.md)で確認してください。
+
+## STEP 5の検証
+
+`step5.test.cjs`は同じライブラリとSTEP 4の共有ハーネスで、仮の参加画面とサーバー割当を検証します。
+
+- 8人の固有ID、各条件2人、再登録で1人1枠、確認チェック前に認証しないこと
+- 既存セッションと割当の復元、URLの条件指定が割当に影響しないこと
+- 全4条件でサーバーの割当とゲームのJSONが一致すること
+- 保存成功応答を失った後、参加開始画面・ゲームの再読み込みを経由して同じデータを再送できること
+- 開始済み・保存済み・完了済み・未知の状態でゲームを再開始できないこと
+- 登録成功応答だけを失っても同じID・枠を復元でき、開始成功応答だけを失った場合は再開始しないこと
+- 戻る操作のキャッシュ復元、2種類の認証セッション分離、別フローの未送信データ保護
+- 新規RPCの匿名本人確認・権限・受付停止・test限定と、既存の条件指定テストIDを混ぜないこと
+
+PGliteは単一接続なので、8ブラウザの要求はDBへ順番に渡します。本当の複数接続のSQLロック待機、Safari、実サービスでの確認は[STEP 5の手順](../supabase/STEP5.md)に従います。完了画面の分岐はテスト用の進捗応答で確認し、質問紙の本番項目は作っていません。

@@ -1,0 +1,254 @@
+// 外部通信なし。共有ハーネスと実際のSQLで参加開始→ゲーム→進捗を確認する。
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const {dependency,read,page,play,until,lockManager} = require('./step4.test.cjs');
+const {PGlite} = dependency('@electric-sql/pglite');
+const {IDBFactory} = dependency('fake-indexeddb');
+
+async function main() {
+  const db = new PGlite();
+  let queue = Promise.resolve();
+  const serial = job => {
+    const result = queue.then(job);
+    queue = result.catch(()=>{});
+    return result;
+  };
+  try {
+    await db.exec(`create role anon nologin; create role authenticated nologin;
+      create schema auth; create table auth.users(id uuid primary key,is_anonymous boolean,created_at timestamptz,updated_at timestamptz);
+      create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
+      grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
+    for (const file of ['migrations/202611280001_schema.sql','migrations/202611280002_rpc.sql',
+      'test_support/01_enroll_test_participant.sql','test_support/03_participant_flow.sql',
+      'tests/07_participant_flow.sql','test_support/02_open_save_test.sql']) await db.exec(read(`supabase/${file}`));
+    console.log('PASS SQL: eight-slot balance, registration retries, fixed progress, enrollment closed/live/ownership gates');
+
+    const fields = {
+      get_flow_test_progress:[],get_my_progress:[],begin_game:[],
+      enroll_flow_test_participant:['p_consent_given','p_consent_version'],
+      enroll_test_participant:['p_consent_given','p_consent_version','p_condition_code'],
+      submit_game:['p_submission_id','p_raw_data','p_app_version','p_client_game_completed_at','p_client_upload_started_at']
+    };
+    function browser() {
+      const sessions = new Map(), clients = new Map();
+      const server = {events:[],requests:[],fail:null,override:null,clients,sessions};
+      server.createClient = (url,key,options) => {
+        const storage = options.auth.storageKey;
+        if (clients.has(storage)) return clients.get(storage);
+        const client = {
+          auth: {
+            getSession:async()=>({data:{session:sessions.get(storage)??null},error:null}),
+            signInAnonymously:async()=>{
+              const user={id:crypto.randomUUID(),is_anonymous:true};
+              await serial(()=>db.query('insert into auth.users(id,is_anonymous) values($1,true)',[user.id]));
+              sessions.set(storage,{user}); server.events.push('signIn');
+              return {data:{user},error:null};
+            },
+            signOut:async()=>{sessions.delete(storage);return {error:null};}
+          },
+          rpc(name,params) {return {abortSignal:()=>serial(async()=>{
+            const uid=sessions.get(storage)?.user.id;
+            server.events.push(name);
+            if(name==='submit_game') {
+              server.requests.push(JSON.parse(JSON.stringify(params)));
+              if(server.fail==='before') throw new Error('simulated offline');
+            }
+            await db.exec('begin');
+            try {
+              await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:uid,role:'authenticated'})]);
+              await db.exec('set local role authenticated');
+              const keys=fields[name],values=keys.map(key=>key==='p_raw_data'?JSON.stringify(params[key]):params[key]);
+              const result=await db.query(`select public.${name}(${keys.map((_,i)=>`$${i+1}`).join(',')}) as result`,values);
+              await db.exec('commit');
+              if(name==='enroll_flow_test_participant' && server.failEnrollAfter) {
+                server.failEnrollAfter=false;throw new Error('simulated enrollment response loss');
+              }
+              if(name==='begin_game' && server.failBeginAfter) {
+                server.failBeginAfter=false;throw new Error('simulated begin response loss');
+              }
+              if(name==='submit_game' && server.fail==='after') {server.fail=null;throw new Error('simulated response loss');}
+              return {data:server.override&&name==='get_flow_test_progress'?server.override:result.rows[0].result,error:null};
+            } catch(error) {await db.exec('rollback');throw error;}
+          })};}
+        };
+        clients.set(storage,client);return client;
+      };
+      server.uid = () => [...sessions.values()][0]?.user.id;
+      return server;
+    }
+    const openEntry = (server,opts={}) => page('wrong',server,{entry:true,...opts});
+    const openGame = (server,opts={}) => page('wrong',server,{search:'?participant_flow=1&condition=wrong&save_test=1',...opts});
+    const readyEntry = app => until(()=>!app.node('flowRefresh').disabled);
+    const register = async app => {
+      app.node('flowConsent').checked=true;
+      await app.node('flowEnroll').emit('click');
+      assert.equal(app.node('flowContinue').hidden,false,app.node('flowMessage').textContent);
+    };
+
+    // 独立した8ブラウザ。DBハーネスは単一接続なのでトランザクションを順番に実行する。
+    const cohort = await Promise.all(Array.from({length:8},async(_,index)=>{
+      const server=browser(),idb=new IDBFactory(),locks=lockManager();
+      const app=openEntry(server,{indexedDB:idb,locks,search:'?condition=t_c&save_test=1'});
+      await readyEntry(app);
+      assert.equal(server.uid(),undefined);
+      await app.node('flowEnroll').emit('click');
+      assert.equal(server.uid(),undefined); // 確認チェックより前には認証しない。
+      if(index===0) {
+        server.failEnrollAfter=true;
+        app.node('flowConsent').checked=true;
+        await app.node('flowEnroll').emit('click');
+        assert.equal(app.node('flowContinue').hidden,true);
+        const retainedUid=server.uid();
+        await app.node('flowRefresh').emit('click');
+        assert.equal(app.node('flowContinue').hidden,false);
+        assert.equal(server.uid(),retainedUid);
+      } else await register(app);
+      const uid=server.uid();
+      await app.node('flowEnroll').emit('click');
+      const progress=await app.window.TestSession.progress();
+      assert.equal(progress.participant_id,uid);
+      assert.equal(app.node('flowContinue').href,'index.html?participant_flow=1');
+      await app.close();
+      const reload=openEntry(server,{indexedDB:idb,locks});
+      await readyEntry(reload);
+      assert.equal(server.uid(),uid);
+      assert.equal((await reload.window.TestSession.progress()).condition_code,progress.condition_code);
+      await reload.close();
+      return {server,idb,locks,uid,code:progress.condition_code};
+    }));
+    const balance=await db.query('select condition_code,count(*)::int as n from public.participants group by condition_code');
+    assert.equal(balance.rows.length,4);
+    balance.rows.forEach(row=>assert.equal(row.n,2));
+    assert.equal(new Set(cohort.map(value=>value.uid)).size,8);
+    assert.equal((await db.query('select count(*)::int as n from experiment_private.allocation_slots where participant_id is not null')).rows[0].n,8);
+    console.log('PASS eight browsers: consent before authentication, unique IDs, 2 per condition, one slot per ID, reload restore');
+
+    // 4条件をサーバー割当のまま実行。URLのwrong・save_test指定は影響しない。
+    for(const code of ['s_c','t_c','s_uc','t_uc']) {
+      const person=cohort.find(value=>value.code===code);
+      const {server,idb,locks,uid}=person;
+      const game=openGame(server,{indexedDB:idb,locks});
+      assert.equal(game.run('condition'),null); // 割当取得前に既定条件を表示しない。
+      await until(()=>game.window.SaveTest.ready);
+      assert.equal(game.run('conditionCode'),code);
+      assert.equal(game.window.SaveTestEnabled,false);
+      assert.equal(game.node('newTestParticipantButton').hidden,true);
+      if(code==='t_uc') server.fail='after';
+      const raw=await play(game,code);
+      if(code==='t_uc') {
+        await until(()=>game.node('saveTestHeading').textContent.includes('保存失敗'));
+        const frozen=server.requests.at(-1);
+        await game.close();
+        // 戻る先の参加開始画面も未送信ログを最優先にする。
+        const entry=openEntry(server,{indexedDB:idb,locks});
+        await readyEntry(entry);
+        assert.equal(entry.node('flowContinue').textContent,'未送信データの再送へ進む');
+        assert.equal(entry.node('flowNewParticipant').disabled,true);
+        await entry.close();
+        const retry=openGame(server,{indexedDB:idb,locks,search:'?participant_flow=1&condition=s_c'});
+        await until(()=>retry.node('saveTestHeading').textContent.includes('未送信'));
+        assert.equal(retry.node('startButton').disabled,true);
+        await retry.node('retrySaveButton').emit('click');
+        assert.deepEqual(server.requests.at(-1),frozen);
+        assert.equal((await retry.window.TestData.listPending()).length,0);
+        await retry.close();
+      } else {
+        await until(()=>game.node('saveTestHeading').textContent.includes('保存成功'));
+        assert.equal(game.node('participantProgressLink').hidden,false);
+        await game.close();
+      }
+      const stored=await db.query('select raw_data from public.game_records where participant_id=$1',[uid]);
+      assert.deepEqual(stored.rows[0].raw_data,raw);
+      const savedEntry=openEntry(server,{indexedDB:idb,locks});
+      await readyEntry(savedEntry);
+      assert.ok(savedEntry.node('flowMessage').textContent.includes('次は質問紙'));
+      assert.equal(savedEntry.node('flowContinue').hidden,true);
+      const progress=await savedEntry.window.TestSession.progress();
+      assert.equal(progress.experiment_status,'game_saved');
+      // 完了済み・未知の状態でもゲーム再開や再登録を表示しない。
+      server.override={...progress,experiment_status:'completed',next_page:'complete'};
+      await savedEntry.node('flowRefresh').emit('click');
+      assert.ok(savedEntry.node('flowMessage').textContent.includes('再参加できません'));
+      assert.equal(savedEntry.node('flowContinue').hidden,true);
+      assert.equal(savedEntry.node('flowConsentArea').hidden,true);
+      server.override={...progress,experiment_status:'unknown'};
+      await savedEntry.node('flowRefresh').emit('click');
+      assert.equal(savedEntry.node('flowContinue').hidden,true);
+      assert.equal(savedEntry.node('flowConsentArea').hidden,true);
+      server.override=null;
+      await savedEntry.close();
+      const savedGame=openGame(server,{indexedDB:idb,locks});
+      await until(()=>!!savedGame.window.redirected);
+      assert.equal(savedGame.window.redirected,'participate.html');
+      assert.equal(savedGame.node('startButton').disabled,true);
+      await savedGame.close();
+    }
+    console.log('PASS all assigned conditions: URL ignored, matching JSON saves, lost-response/reload replay, saved/completed guards');
+
+    // 開始済みでログを持たないブラウザの再アクセス。枠は残る。
+    const person=cohort.find(value=>value.code==='t_c'&&!value.server.requests.length);
+    const interrupted=openGame(person.server,{indexedDB:person.idb,locks:person.locks});
+    await until(()=>interrupted.window.SaveTest.ready);
+    await interrupted.run('startGame()');
+    await interrupted.close();
+    const back=openEntry(person.server,{indexedDB:person.idb,locks:person.locks});
+    await readyEntry(back);
+    assert.ok(back.node('flowMessage').textContent.includes('再実施・途中再開はできません'));
+    assert.equal(back.node('flowContinue').hidden,true);
+    await back.window.emit('pageshow',{persisted:true});
+    assert.equal(back.window.reloaded,true);
+    await back.close();
+    const interruptedGame=openGame(person.server,{indexedDB:person.idb,locks:person.locks});
+    await until(()=>!!interruptedGame.window.redirected);
+    assert.equal(interruptedGame.node('startButton').disabled,true);
+    await interruptedGame.close();
+    assert.equal((await db.query('select count(*)::int as n from experiment_private.allocation_slots where participant_id is not null')).rows[0].n,8);
+    console.log('PASS interruption/back navigation: no replay, no slot reuse, server progress is authoritative');
+
+    const ambiguous=cohort.find(value=>value.code==='s_c'&&!value.server.requests.length);
+    const begin=openGame(ambiguous.server,{indexedDB:ambiguous.idb,locks:ambiguous.locks});
+    await until(()=>begin.window.SaveTest.ready);
+    ambiguous.server.failBeginAfter=true;
+    await begin.run('startGame()');
+    assert.equal(begin.run('gameState'),'idle');
+    assert.equal(begin.node('startButton').disabled,true);
+    await begin.close();
+    const afterBegin=openEntry(ambiguous.server,{indexedDB:ambiguous.idb,locks:ambiguous.locks});
+    await readyEntry(afterBegin);
+    assert.ok(afterBegin.node('flowMessage').textContent.includes('再実施・途中再開はできません'));
+    await afterBegin.close();
+    console.log('PASS ambiguous responses: enrollment restores same ID/slot; committed begin does not permit retry');
+
+    // 参加フローとSTEP 4で認証キーを分け、別フローの未送信データも削除しない。
+    const server=browser(),idb=new IDBFactory(),locks=lockManager();
+    const specified=page('t_c',server,{connected:true,indexedDB:idb,locks});
+    await until(()=>!specified.node('prepareTestButton').disabled);
+    specified.node('saveTestConsent').checked=true;
+    await specified.node('prepareTestButton').emit('click');
+    server.fail='before';
+    await play(specified,'t_c');
+    await until(()=>specified.node('saveTestHeading').textContent.includes('保存失敗'));
+    await specified.close();
+    const separate=openEntry(server,{indexedDB:idb,locks});
+    await readyEntry(separate);
+    assert.ok(separate.node('flowMessage').textContent.includes('別の認証情報'));
+    assert.equal(separate.node('flowNewParticipant').disabled,true);
+    assert.equal(separate.node('flowEnroll').disabled,true);
+    assert.equal((await separate.window.TestData.listPending()).length,1);
+    assert.equal(server.clients.size,2);
+    await separate.close();
+    server.fail=null;
+    const rescue=page('t_c',server,{connected:true,indexedDB:idb,locks});
+    await until(()=>rescue.node('saveTestHeading').textContent.includes('未送信'));
+    await rescue.node('retrySaveButton').emit('click');
+    assert.equal((await rescue.window.TestData.listPending()).length,0);
+    await rescue.close();
+    const noAuth=page('wrong',browser(),{search:'?participant_flow=1&condition=t_c'});
+    await until(()=>!!noAuth.window.redirected);
+    assert.equal(noAuth.window.redirected,'participate.html');
+    assert.equal(noAuth.run('condition'),null);
+    await noAuth.close();
+    console.log('PASS separated authentication, cross-flow pending-data protection, no-consent game URL rejection');
+  } finally {await db.close();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

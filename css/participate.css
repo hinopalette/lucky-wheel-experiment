@@ -1,0 +1,18 @@
+/* 仮の参加開始画面だけに適用し、既存ゲームの配置を維持する。 */
+.participation-main {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 16px;
+  line-height: 1.7;
+}
+
+.participation-main h1 { font-size: 22px; }
+.participation-main p { margin: 0; }
+.participation-main button { margin-top: 12px; }
+.participation-main a { color: #174f9a; font-weight: bold; }
+.participation-main details { border-top: 1px solid #ddd; padding-top: 12px; }
+.participation-page [hidden] { display: none; }
+#flowInfo { white-space: pre-wrap; overflow-wrap: anywhere; }

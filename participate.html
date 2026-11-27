@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>参加フローの開発テスト</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/participate.css">
+</head>
+<body class="participation-page">
+<main class="participation-main">
+  <h1>参加フローの開発テスト</h1>
+  <p>テスト専用の仮画面です。正式な研究説明・参加同意ではなく、本実験には使用できません。</p>
+  <p id="flowMessage" role="status">認証情報とサーバーの進捗を確認しています。</p>
+  <p id="flowInfo"></p>
+  <div id="flowConsentArea" hidden>
+    <label><input id="flowConsent" type="checkbox">
+      開発テストとして匿名の参加者IDを発行し、ランダムに条件を割り当て、操作ログをテスト用Supabaseに保存することを確認しました。
+    </label>
+    <button id="flowEnroll" type="button" disabled>確認してテスト参加を登録</button>
+  </div>
+  <a id="flowContinue" hidden href="index.html?participant_flow=1">ゲームへ進む</a>
+  <button id="flowRefresh" type="button" disabled>進捗を再確認</button>
+  <details>
+    <summary>開発者用のテスト操作</summary>
+    <p>新しい匿名IDで別の参加者を試します。元の参加者や割当枠は削除・再利用しません。未送信データがある間は切り替えられません。</p>
+    <button id="flowNewParticipant" type="button" disabled>新しいテスト参加者へ切替</button>
+  </details>
+</main>
+<script src="js/public-config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/data.js"></script>
+<script src="js/session.js"></script>
+<script src="js/config.js"></script>
+<script src="js/experiment.js"></script>
+<script src="js/participate.js"></script>
+</body>
+</html>
