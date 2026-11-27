@@ -127,9 +127,29 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
   </div>
 </div>
 
+<!-- save_test=1のときだけ使う開発用パネル。ゲームのレイアウトから独立させる -->
+<details id="saveTestPanel" class="save-test-panel" hidden open>
+  <summary id="saveTestHeading">保存テスト</summary>
+  <p id="saveTestMessage" aria-live="polite"></p>
+  <p id="saveTestInfo"></p>
+  <label>
+    <input id="saveTestConsent" type="checkbox">
+    保存テスト用の操作ログをテスト用Supabaseへ送信することを確認しました。
+  </label>
+  <button id="prepareTestButton" type="button">テスト参加者を準備</button>
+  <button id="retrySaveButton" type="button" hidden>再送信</button>
+  <button id="duplicateSaveButton" type="button" hidden>同じデータの再送を確認</button>
+  <button id="newTestParticipantButton" type="button">新しいテスト参加者へ切替</button>
+</details>
+
+<script src="js/public-config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/data.js"></script>
+<script src="js/session.js"></script>
 <script src="js/config.js"></script>
 <script src="js/game.js"></script>
 <script src="js/input.js"></script>
 <script src="js/main.js"></script>
+<script src="js/save-test.js"></script>
 </body>
 </html>

@@ -8,6 +8,8 @@ let gestureCount = 0;
 
 let firstGestureTime = null;
 let lastGestureTime = null;
+let inputReadyTime = null;
+let firstGestureLatencyMs = null;
 
 let lastShakeTime = -Infinity;
 let lastTapTime = -Infinity;
@@ -17,6 +19,7 @@ let lastAcceleration = null;
 
 // 針の回転角度
 let currentAngle = 0;
+let cumulativeAngleDeg = 0;
 
 // 現在の角速度（度/秒）
 let angularVelocity = 0;
@@ -132,6 +135,7 @@ function animatePointer(timestamp) {
       (angularVelocity - newVelocity) /
       FRICTION;
 
+    cumulativeAngleDeg += angleStep;
     currentAngle =
       (currentAngle + angleStep) % 360;
 
@@ -198,6 +202,7 @@ function recordStateSample(now, source) {
     source: source,
     gestureCount: gestureCount,
     angleDeg: currentAngle,
+    cumulativeAngleDeg: cumulativeAngleDeg,
     angularVelocityDegPerSec: angularVelocity,
     motionLevel: condition.inputType === "shake" ? motionLevel : null,
     sinceLastGestureMs: now - lastGestureTime,
@@ -226,6 +231,7 @@ function registerGesture(now) {
   if (gameState === "ready") {
     gameState = "playing";
     firstGestureTime = now;
+    firstGestureLatencyMs = now - inputReadyTime;
   }
 
   lastGestureTime = now;
@@ -315,6 +321,7 @@ function finishGame() {
   }
 
   const finishedAt = performance.now();
+  const clientGameCompletedAt = new Date().toISOString();
   // 終了処理で角速度を0にする前の状態を残す。
   recordStateSample(finishedAt, "finish");
   gameState = "finished";
@@ -357,6 +364,8 @@ function finishGame() {
       lastGestureTime - firstGestureTime,
     completed: true
   };
+  record.firstGestureLatencyMs = firstGestureLatencyMs;
+  record.cumulativeAngleDeg = cumulativeAngleDeg;
 
   console.log(
     "Experiment record:",
@@ -365,11 +374,12 @@ function finishGame() {
 
   setTimeout(() => {
     resultModal.classList.add("visible");
+    window.SaveTest?.onModalShown();
   }, REWARD_REVEAL_DELAY_MS);
 
   // ブラウザ内に保持する。再読み込みやタブ終了で消えるため、事前に取り出す。
   window.experimentData = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     timeOrigin: "first_valid_gesture",
     nominalStateIntervalMs: 200,
     units: {
@@ -387,5 +397,9 @@ function finishGame() {
     motionSamples: motionSamples
   };
   console.log("Experiment time series:", JSON.stringify(window.experimentData));
+
+  if (window.SaveTest?.enabled) {
+    window.SaveTest.captureFinishedGame(window.experimentData, clientGameCompletedAt);
+  }
 
 }

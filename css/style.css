@@ -180,6 +180,47 @@ button:disabled {
   line-height: 1.6;
 }
 
+/* 保存テストだけの折り畳みパネル。ゲーム中は非表示にする */
+.save-test-panel {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  z-index: 2000;
+  padding: 10px 12px;
+  border: 1px solid #174f9a;
+  border-radius: 8px;
+  background: white;
+  color: #222;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+}
+
+.save-test-panel[hidden], .save-test-panel [hidden] {
+  display: none;
+}
+
+.save-test-panel summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+#saveTestInfo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.save-test-panel button {
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  font-size: 13px;
+}
+
 @media (max-height: 650px) {
   main {
     --wheel-space-reserve: 220px;

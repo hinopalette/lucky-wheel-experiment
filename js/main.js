@@ -8,6 +8,10 @@ async function startGame() {
     return;
   }
 
+  if (window.SaveTestEnabled && !window.SaveTest?.ready) {
+    return;
+  }
+
   if (condition.inputType === "shake") {
     if (!window.isSecureContext) {
       status.textContent =
@@ -43,6 +47,12 @@ async function startGame() {
       }
     }
 
+    // センサー許可はクリック直後に要求し、その後にサーバーへ開始登録する。
+    if (window.SaveTest?.enabled) {
+      await window.SaveTest.beginGame();
+    }
+
+    inputReadyTime = performance.now();
     if (condition.inputType === "shake") {
       window.addEventListener("devicemotion", handleMotion);
     } else {
@@ -50,6 +60,7 @@ async function startGame() {
     }
 
     gameState = "ready";
+    window.SaveTest?.onGameReady();
 
     status.textContent = condition.inputType === "shake"
       ? "準備完了！iPhoneを振ってください。"
@@ -82,7 +93,7 @@ async function startGame() {
     status.textContent =
       "開始できません: " + error.message;
 
-    startButton.disabled = false;
+    startButton.disabled = window.SaveTest?.enabled ? !window.SaveTest.ready : false;
   }
 }
 
@@ -113,3 +124,6 @@ if (!condition) {
 
   startButton.addEventListener("click", startGame);
 }
+
+// 保存テスト用スクリプトの読み込みが遅くても、未登録のまま開始させない。
+if (window.SaveTestEnabled) startButton.disabled = true;
