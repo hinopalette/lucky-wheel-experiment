@@ -4,16 +4,22 @@
 
 async function startGame() {
 
-  if (!window.isSecureContext) {
-    status.textContent =
-      "HTTPS環境で開いてください。";
+  if (!condition || gameState !== "idle" || startButton.disabled) {
     return;
   }
 
-  if (!("DeviceMotionEvent" in window)) {
-    status.textContent =
-      "モーションセンサー非対応です。";
-    return;
+  if (condition.inputType === "shake") {
+    if (!window.isSecureContext) {
+      status.textContent =
+        "HTTPS環境で開いてください。";
+      return;
+    }
+
+    if (!("DeviceMotionEvent" in window)) {
+      status.textContent =
+        "モーションセンサー非対応です。";
+      return;
+    }
   }
 
   startButton.disabled = true;
@@ -21,6 +27,7 @@ async function startGame() {
   try {
 
     if (
+      condition.inputType === "shake" &&
       typeof DeviceMotionEvent
         .requestPermission === "function"
     ) {
@@ -36,15 +43,17 @@ async function startGame() {
       }
     }
 
-    window.addEventListener(
-      "devicemotion",
-      handleMotion
-    );
+    if (condition.inputType === "shake") {
+      window.addEventListener("devicemotion", handleMotion);
+    } else {
+      wheelArea.addEventListener("click", handleTap);
+    }
 
     gameState = "ready";
 
-    status.textContent =
-      "準備完了！iPhoneを振ってください。";
+    status.textContent = condition.inputType === "shake"
+      ? "準備完了！iPhoneを振ってください。"
+      : "準備完了！ルーレットをタップしてください。";
 
     startButton.style.display = "none";
 
@@ -74,7 +83,18 @@ async function startGame() {
   }
 }
 
-startButton.addEventListener(
-  "click",
-  startGame
-);
+if (!condition) {
+  status.textContent =
+    "指定された条件は未対応です。URLのconditionにs_cまたはt_cを指定してください。";
+  startButton.disabled = true;
+} else {
+  if (condition.inputType === "touch") {
+    document.getElementById("inputInstruction").textContent =
+      "ルーレットをタップして";
+    startButton.textContent = "ゲームを開始";
+    wheelArea.classList.add("touch-input");
+    updateDebug();
+  }
+
+  startButton.addEventListener("click", startGame);
+}

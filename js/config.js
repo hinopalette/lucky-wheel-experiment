@@ -1,5 +1,18 @@
 "use strict";
 
+// 開発・動作確認用の条件切替
+const CONDITIONS = {
+  s_c: { id: "shake_certain", inputType: "shake", rewardCertainty: "certain" },
+  t_c: { id: "touch_certain", inputType: "touch", rewardCertainty: "certain" }
+};
+
+const conditionCode =
+  new URLSearchParams(window.location.search).get("condition") ?? "s_c";
+
+const condition = Object.prototype.hasOwnProperty.call(CONDITIONS, conditionCode)
+  ? CONDITIONS[conditionCode]
+  : null;
+
 // ==================================
 // 設定
 // ==================================
@@ -9,6 +22,9 @@ const SHAKE_THRESHOLD = 5.4;
 
 // Shakeの連続検出を抑制
 const SHAKE_COOLDOWN = 220;
+
+// TouchもShakeと同じ受付間隔にする
+const TAP_COOLDOWN = SHAKE_COOLDOWN;
 
 // 終了判定
 const INACTIVITY_MS = 3000;

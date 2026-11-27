@@ -58,6 +58,14 @@ main {
   flex-shrink: 1;
 }
 
+.wheel-area.touch-input {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 svg {
   display: block;
   width: 100%;

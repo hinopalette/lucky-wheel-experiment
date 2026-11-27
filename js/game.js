@@ -4,12 +4,13 @@
 
 let gameState = "idle";
 
-let shakeCount = 0;
+let gestureCount = 0;
 
 let firstGestureTime = null;
 let lastGestureTime = null;
 
 let lastShakeTime = -Infinity;
+let lastTapTime = -Infinity;
 let lastMovementTime = -Infinity;
 
 let lastAcceleration = null;
@@ -46,6 +47,9 @@ const resultModal =
 
 const debug =
   document.getElementById("debug");
+
+const wheelArea =
+  document.querySelector(".wheel-area");
 
 
 // ==================================
@@ -163,21 +167,27 @@ function updateDebug() {
         );
 
   debug.innerHTML =
-    "Shake count: " + shakeCount + "<br>" +
+    (condition.inputType === "shake" ? "Shake count: " : "Tap count: ") +
+      gestureCount + "<br>" +
     "Motion level: " +
       motionLevel.toFixed(2) + "<br>" +
     "Angular velocity: " +
       angularVelocity.toFixed(1) +
       " deg/s<br>" +
-    "Last shake: " + elapsed + " ms ago<br>" +
+    (condition.inputType === "shake" ? "Last shake: " : "Last tap: ") +
+      elapsed + " ms ago<br>" +
     "Interaction time: " + duration + " ms";
 }
 
 // ==================================
-// Shake登録
+// ShakeとTouchに共通の有効入力登録
 // ==================================
 
-function registerShake(now) {
+function registerGesture(now) {
+
+  if (gameState !== "ready" && gameState !== "playing") {
+    return;
+  }
 
   if (gameState === "ready") {
     gameState = "playing";
@@ -185,9 +195,9 @@ function registerShake(now) {
   }
 
   lastGestureTime = now;
-  shakeCount++;
+  gestureCount++;
 
-  // Shakeごとに一定の角速度を加算
+  // 有効入力ごとに一定の角速度を加算
   angularVelocity = Math.min(
     angularVelocity + ANGULAR_IMPULSE,
     MAX_ANGULAR_VELOCITY
@@ -212,15 +222,15 @@ function checkInactivity() {
 
   const now = performance.now();
 
-  const sinceShake =
+  const sinceGesture =
     now - lastGestureTime;
 
   const sinceMovement =
     now - lastMovementTime;
 
   if (
-    sinceShake >= INACTIVITY_MS &&
-    sinceMovement >= INACTIVITY_MS
+    sinceGesture >= INACTIVITY_MS &&
+    (condition.inputType === "touch" || sinceMovement >= INACTIVITY_MS)
   ) {
     finishGame();
   }
@@ -246,6 +256,7 @@ function finishGame() {
     "devicemotion",
     handleMotion
   );
+  wheelArea.removeEventListener("click", handleTap);
 
   if (animationFrame !== null) {
     cancelAnimationFrame(animationFrame);
@@ -266,9 +277,11 @@ function finishGame() {
   updateDebug();
 
   const record = {
-    condition: "shake_certain",
+    condition: condition.id,
+    inputType: condition.inputType,
+    rewardCertainty: condition.rewardCertainty,
     reward: "Cola",
-    shakeCount: shakeCount,
+    gestureCount: gestureCount,
     interactionTimeMs:
       lastGestureTime - firstGestureTime,
     completed: true

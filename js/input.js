@@ -5,8 +5,8 @@
 function handleMotion(event) {
 
   if (
-    gameState !== "ready" &&
-    gameState !== "playing"
+    condition?.inputType !== "shake" ||
+    (gameState !== "ready" && gameState !== "playing")
   ) {
     return;
   }
@@ -60,6 +60,26 @@ function handleMotion(event) {
     now - lastShakeTime >= SHAKE_COOLDOWN
   ) {
     lastShakeTime = now;
-    registerShake(now);
+    registerGesture(now);
   }
+}
+
+// clickだけを使用し、タッチイベントとの二重登録を防ぐ。
+// 長押し中に入力を繰り返すタイマーは設けない。
+function handleTap(event) {
+  if (
+    condition?.inputType !== "touch" ||
+    (gameState !== "ready" && gameState !== "playing") ||
+    event.button !== 0
+  ) {
+    return;
+  }
+
+  const now = performance.now();
+  if (now - lastTapTime < TAP_COOLDOWN) {
+    return;
+  }
+
+  lastTapTime = now;
+  registerGesture(now);
 }
