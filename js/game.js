@@ -294,7 +294,8 @@ function finishGame() {
 
   showRewardLogos(currentAngle);
 
-  status.textContent = "";
+  // 中央寄せの位置が変わらないよう、表示領域を残して文字だけ隠す。
+  status.style.visibility = "hidden";
   startButton.style.display = "none";
 
   updateDebug();

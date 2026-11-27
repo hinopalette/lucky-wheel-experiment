@@ -89,10 +89,10 @@ if (!condition) {
   startButton.disabled = true;
 } else {
   // 報酬の説明と背景は、操作方法から独立して切り替える。
-  document.getElementById("rewardInstruction").textContent =
+  document.getElementById("rewardInstruction").innerHTML =
     condition.rewardCertainty === "certain"
       ? "無料でコーラを獲得できます！"
-      : "無料でコーラかスプライトのどちらかを獲得できます！";
+      : "無料でコーラかスプライトのどちらかを<br>獲得できます！";
 
   if (condition.rewardCertainty === "uncertain") {
     document.getElementById("wheelBackground").setAttribute(
