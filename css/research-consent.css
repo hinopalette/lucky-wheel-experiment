@@ -15,14 +15,22 @@
   overflow-wrap: anywhere;
 }
 
-.research-consent :is(h1, h2, h3, p) { margin: 0; }
-.research-consent h1 {
-  padding: 14px 16px;
-  border-radius: 6px;
+.research-consent :is(h2, h3, p) { margin: 0; }
+.research-consent-header {
   background: #174f9a;
   color: #fff;
-  font-size: 22px;
+}
+
+.research-consent-header h1 {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: calc(14px + env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    14px
+    max(16px, env(safe-area-inset-left));
+  font-size: calc(22px - 2pt);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .research-consent h2 { font-size: calc(17px - 2pt); }
