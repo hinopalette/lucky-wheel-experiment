@@ -305,10 +305,10 @@ function showRewardLogos(finalAngle) {
     document.getElementById("spriteLogo").setAttribute("visibility", "visible");
   } else {
     // 中央の針と重なってもロゴが見えるよう、単独表示では大きくする。
-    cokeLogo.setAttribute("x", "38");
-    cokeLogo.setAttribute("y", "99");
-    cokeLogo.setAttribute("width", "224");
-    cokeLogo.setAttribute("height", "76");
+    cokeLogo.setAttribute("x", "71.6");
+    cokeLogo.setAttribute("y", "110.4");
+    cokeLogo.setAttribute("width", "156.8");
+    cokeLogo.setAttribute("height", "53.2");
   }
 
   document.getElementById("rewardLogos").setAttribute("visibility", "visible");

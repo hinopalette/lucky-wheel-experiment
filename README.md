@@ -57,7 +57,7 @@ clickイベントだけで1回の操作を登録し、長押し中の連続入�
 ## 報酬の表示
 Certainの背景は従来の1色です。UncertainはFig. 6を参考に、左をオレンジ、右を淡い黄色の半円にしています。
 開始前・操作中はロゴを隠し、終了時に針の背面へ表示します。
-ロゴは `assets/coke-logo.png` と `assets/sprite-logo.png` を使い、縦横比を維持します。表示枠はCertainで112×38、Uncertainで各64×24です。
+ロゴは `assets/coke-logo.png` と `assets/sprite-logo.png` を使い、縦横比を維持します。表示枠はCertainで156.8×53.2、Uncertainで各64×24です。
 
 Certainではコーラのロゴを中央に表示します。
 Uncertainでは針の最終角度（上向き0度、時計回り）を0度以上360度未満に正規化して配置します。

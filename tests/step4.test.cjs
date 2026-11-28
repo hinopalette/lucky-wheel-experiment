@@ -260,7 +260,7 @@ async function main() {
       assert.equal(count.rows[0].n,1);
       assert.equal(app.node('rewardLogos').attributes.visibility,'visible');
       if (!code.endsWith('_uc')) {
-        assert.equal(app.node('cokeLogo').attributes.width,'112');
+        assert.equal(app.node('cokeLogo').attributes.width,'156.8');
         assert.equal(app.timers.length,0);
         app.renderFrame();
         assert.equal(app.timers.length,0);
