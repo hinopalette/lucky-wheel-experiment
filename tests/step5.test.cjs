@@ -249,6 +249,57 @@ async function main() {
     assert.equal(noAuth.run('condition'),null);
     await noAuth.close();
     console.log('PASS separated authentication, cross-flow pending-data protection, no-consent game URL rejection');
+
+    const gameUrl = 'index.html?participant_flow=1&research_consent=1';
+    const researchGameOptions = {indexedDB:idb,locks,search:gameUrl.slice(gameUrl.indexOf('?'))};
+    const direct = page('wrong',server,researchGameOptions);
+    await until(()=>!!direct.window.redirected);
+    assert.equal(direct.window.redirected,'research-consent.html');
+    assert.equal(direct.node('startButton').disabled,true);
+    await direct.close();
+
+    const priorEvents = server.events.length;
+    const entry = page('wrong',server,{researchEntry:true,indexedDB:idb,locks});
+    const form = entry.node('researchConsentForm');
+    const start = entry.node('researchStart');
+    const checks = form.querySelectorAll();
+    const submit = () => form.emit('submit',{preventDefault() {}});
+    assert.ok(checks.every(check=>!check.checked));
+    assert.equal(start.disabled,true);
+    for (const check of checks) {
+      check.checked = true;
+      await form.emit('change');
+    }
+    assert.equal(start.disabled,false);
+    checks[0].checked = false;
+    await form.emit('change');
+    await submit();
+    assert.equal(start.disabled,true);
+    assert.equal(server.events.length,priorEvents);
+    checks[0].checked = true;
+    await form.emit('change');
+
+    server.failEnrollAfter = true;
+    await Promise.all([submit(),submit()]);
+    assert.equal(start.disabled,false);
+    assert.match(entry.node('researchConsentStatus').textContent,/response loss/);
+    const transition = submit();
+    await until(()=>!!entry.window.redirected);
+    assert.equal(entry.window.redirected,gameUrl);
+    assert.equal(start.disabled,true);
+    assert.deepEqual(server.events.slice(priorEvents),['signIn','enroll_flow_test_participant','get_flow_test_progress']);
+    await entry.close();
+    await transition;
+
+    const game = page('wrong',server,researchGameOptions);
+    await until(()=>game.window.SaveTest.ready);
+    await play(game,game.run('conditionCode'));
+    await until(()=>game.node('saveTestHeading').textContent.includes('保存成功'));
+    assert.equal(game.node('participantProgressLink').href,'research-consent.html');
+    assert.ok(server.events.slice(priorEvents).includes('submit_game'));
+    await game.close();
+    console.log('PASS research consent: four checks, no pre-consent authentication, double submit guard, enrollment retry, and game save');
+
   } finally {await db.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

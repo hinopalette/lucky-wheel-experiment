@@ -1,8 +1,12 @@
 "use strict";
 
 // 参加フローではcondition/save_testを条件の指定に使用しない。
-window.ParticipantFlowEnabled = window.location.pathname?.endsWith("/participate.html") === true ||
-  new URLSearchParams(window.location.search).get("participant_flow") === "1";
+const experimentParams = new URLSearchParams(window.location.search);
+window.ResearchConsentEnabled = window.location.pathname?.endsWith("/research-consent.html") === true ||
+  (experimentParams.get("participant_flow") === "1" && experimentParams.get("research_consent") === "1");
+window.ParticipantFlowEnabled = window.ResearchConsentEnabled ||
+  window.location.pathname?.endsWith("/participate.html") === true ||
+  experimentParams.get("participant_flow") === "1";
 window.SaveTestEnabled = !window.ParticipantFlowEnabled &&
   new URLSearchParams(window.location.search).get("save_test") === "1";
 window.ConnectedGameEnabled = window.ParticipantFlowEnabled || window.SaveTestEnabled;

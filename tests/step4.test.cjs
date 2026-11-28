@@ -56,13 +56,20 @@ function page(code, server, options = {}) {
     if (!nodes.has(id)) nodes.set(id, new Element());
     return nodes.get(id);
   };
+  if (options.researchEntry) {
+    const form = node('researchConsentForm');
+    const checks = Array.from({length: 4}, (_, index) => node(`researchCheck${index}`));
+    form.querySelectorAll = () => checks;
+    form.querySelector = () => node('researchStart');
+    form.reset = () => checks.forEach(check => {check.checked = false;});
+  }
   let now = 1000;
   const timers = [];
   const logs = [];
   const window = new Element();
-  window.location = {pathname: options.entry ? '/participate.html' : '/index.html',
+  window.location = {pathname: options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
     search: options.search ?? `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
-    reload() { window.reloaded = true; }, replace(url) {window.redirected=url;}};
+    reload() { window.reloaded = true; }, assign(url) {window.redirected=url;}, replace(url) {window.redirected=url;}};
   window.isSecureContext = true;
   window.supabase = {createClient: (...args) => server.createClient ? server.createClient(...args) : server.client};
   const sensor = {requestPermission: async () => { server.events.push('permission'); return 'granted'; }};
@@ -87,7 +94,9 @@ function page(code, server, options = {}) {
   const context = vm.createContext(sandbox);
   const files = options.baseline
     ? ['config','game','input','main']
-    : options.entry
+    : options.researchEntry
+      ? ['public-config','supabase','data','session','config','experiment','research-consent']
+      : options.entry
       ? ['public-config','supabase','data','session','config','experiment','participate']
       : ['public-config','supabase','data','session','config','experiment','game','input','main','save-test'];
   for (const file of files) {

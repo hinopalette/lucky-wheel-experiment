@@ -26,9 +26,11 @@ window.TestConnection = (() => {
             persistSession: true,
             autoRefreshToken: true,
             detectSessionInUrl: false,
-            storageKey: window.ParticipantFlowEnabled
-              ? `lucky-wheel-flow-test-auth-${config.projectRef}`
-              : `lucky-wheel-test-auth-${config.projectRef}`
+            storageKey: window.ResearchConsentEnabled
+              ? `lucky-wheel-research-consent-auth-${config.projectRef}`
+              : window.ParticipantFlowEnabled
+                ? `lucky-wheel-flow-test-auth-${config.projectRef}`
+                : `lucky-wheel-test-auth-${config.projectRef}`
           }
         });
       })().catch(error => {

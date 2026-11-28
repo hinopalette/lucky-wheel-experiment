@@ -2,8 +2,10 @@
 
 // ページや表示を決める共通の規則。質問紙・終了画面の本文は後のSTEPで作る。
 window.ExperimentFlow = (() => {
-  const gameUrl = "index.html?participant_flow=1";
-  const entryUrl = "participate.html";
+  const gameUrl = window.ResearchConsentEnabled
+    ? "index.html?participant_flow=1&research_consent=1"
+    : "index.html?participant_flow=1";
+  const entryUrl = window.ResearchConsentEnabled ? "research-consent.html" : "participate.html";
 
   function validate(progress) {
     if (!progress.registered) return;

@@ -8,7 +8,8 @@ window.TestData = (() => {
   function open() {
     if (!databasePromise) {
       databasePromise = new Promise((resolve, reject) => {
-        const request = indexedDB.open(`lucky-wheel-test-data-${window.SaveTestConfig.projectRef}`, 2);
+        const databaseName = window.ResearchConsentEnabled ? "lucky-wheel-research-consent-data" : "lucky-wheel-test-data";
+        const request = indexedDB.open(`${databaseName}-${window.SaveTestConfig.projectRef}`, 2);
         request.onupgradeneeded = () => {
           const database = request.result;
           if (!database.objectStoreNames.contains("pendingGames")) {

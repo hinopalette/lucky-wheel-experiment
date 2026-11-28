@@ -192,7 +192,10 @@ window.SaveTest = (() => {
     finishedGame = null;
     pendingEnvelope = null;
     canVerifyDuplicate = true;
-    if (randomFlow) progressLink.hidden = false;
+    if (randomFlow) {
+      progressLink.href = window.ExperimentFlow.entryUrl;
+      progressLink.hidden = false;
+    }
     showState("保存成功", text);
   }
 

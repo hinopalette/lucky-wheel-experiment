@@ -1,0 +1,76 @@
+"use strict";
+
+(() => {
+  const form = document.getElementById("researchConsentForm");
+  const checks = [...form.querySelectorAll('input[type="checkbox"]')];
+  const start = form.querySelector('button[type="submit"]');
+  const status = document.getElementById("researchConsentStatus");
+  let busy = false;
+
+  function allChecked() {
+    return checks.every(check => check.checked);
+  }
+
+  function updateButton() {
+    start.disabled = busy || !allChecked();
+  }
+
+  async function continueExperiment() {
+    const pending = await window.TestData.listPending();
+    const user = await window.TestSession.getUser();
+    if (pending.some(value => value.participantId !== user?.id)) {
+      throw new Error("未送信データの認証情報を確認できません。ブラウザの保存データは削除しないでください。");
+    }
+
+    let progress = user ? await window.TestSession.progress() : { registered: false };
+    if (pending.length && !progress.registered) {
+      throw new Error("未送信データの参加登録を確認できません。ブラウザの保存データは削除しないでください。");
+    }
+    if (!progress.registered) {
+      await window.TestData.checkStorage();
+      await window.TestSession.signIn();
+      progress = await window.TestSession.enrollRandom();
+    }
+
+    // 次の画面はここで決める。未送信データは既存の再送画面へ渡す。
+    switch (window.ExperimentFlow.decide(progress, pending.length > 0)) {
+      case "game":
+      case "recover":
+        window.location.assign(window.ExperimentFlow.gameUrl);
+        return;
+      case "interrupted":
+        throw new Error("実験は開始済みです。このブラウザでは再実施できません。");
+      case "questionnaire":
+      case "complete":
+        throw new Error("ゲームデータは保存済みです。このブラウザでは再実施できません。");
+      default:
+        throw new Error("参加登録を確認できませんでした。もう一度お試しください。");
+    }
+  }
+
+  form.reset();
+  updateButton();
+  form.addEventListener("change", updateButton);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy || !allChecked()) return;
+
+    busy = true;
+    checks.forEach(check => { check.disabled = true; });
+    updateButton();
+    status.textContent = "参加情報を確認しています。";
+    try {
+      // 画面遷移時にロックを解放する。エラー時は解放して再試行できるようにする。
+      await window.TestSession.lockPage(continueExperiment);
+    } catch (error) {
+      status.textContent = error.message;
+      busy = false;
+      checks.forEach(check => { check.disabled = false; });
+      updateButton();
+    }
+  });
+
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+  });
+})();
