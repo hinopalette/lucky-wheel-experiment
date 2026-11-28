@@ -44,6 +44,10 @@
   height: 0.45em;
   margin-inline-end: 0.5em;
   vertical-align: 0.15em;
+  background: #666;
+}
+
+.research-consent :is(h2, .research-summary strong)::before {
   background: #174f9a;
 }
 
@@ -90,7 +94,7 @@
   width: 20px;
   height: 20px;
   margin: 4px 0 0;
-  accent-color: #174f9a;
+  accent-color: #d65a00;
 }
 
 .research-consent button { max-width: none; font-size: calc(16px - 2pt); }
