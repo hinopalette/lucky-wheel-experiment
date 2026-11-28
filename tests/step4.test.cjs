@@ -275,11 +275,31 @@ async function main() {
       app.timers[0]();
       assert.equal(app.node('saveTestPanel').hidden,false);
       await app.close();
+      if (code === 's_c') {
+        const participantsBefore = await db.query('select to_jsonb(p) as row from public.participants p');
+        const gamesBefore = await db.query('select to_jsonb(g) as row from public.game_records g');
+        await db.exec(read('supabase/migrations/202611280003_participant_code.sql'));
+        const participantsAfter = await db.query("select to_jsonb(p) - 'participant_code' as row from public.participants p");
+        assert.deepEqual(participantsAfter.rows, participantsBefore.rows);
+        assert.deepEqual((await db.query('select to_jsonb(g) as row from public.game_records g')).rows, gamesBefore.rows);
+        const permissions = await db.query(`select
+          has_column_privilege('authenticated', 'public.participants', 'participant_code', 'SELECT') as read_code,
+          has_sequence_privilege('authenticated', 'experiment_private.participant_code_seq', 'USAGE') as issue_code`);
+        assert.deepEqual(permissions.rows[0], {read_code:false, issue_code:false});
+        await assert.rejects(db.query("update public.participants set participant_code = 'P9999' where participant_id = $1", [participantId]),
+          {code:'55000'});
+        console.log('PASS participant code backfill: existing UUID, progress, assignment and game row preserved; code immutable');
+      }
+      const assigned = await db.query('select participant_code from public.participants where participant_id = $1', [participantId]);
+      assert.equal(assigned.rows[0].participant_code, `P000${['s_c','t_c','s_uc','t_uc'].indexOf(code) + 1}`);
       const restored=page(code,server,{connected:true});
       await until(()=>!restored.node('prepareTestButton').disabled);
       assert.equal(server.session.user.id,participantId);
       assert.equal(restored.node('startButton').disabled,true);
       assert.ok(restored.node('saveTestHeading').textContent.includes('保存済み'));
+      assert.equal((await restored.window.TestSession.progress()).participant_code, undefined);
+      await restored.window.TestSession.enroll(code);
+      assert.deepEqual((await db.query('select participant_code from public.participants where participant_id = $1', [participantId])).rows, assigned.rows);
       await restored.close();
       console.log(`PASS ${code}: schema 2, original raw JSON, columns, save/delete, duplicate replay, session restore`);
     }
@@ -372,6 +392,26 @@ async function main() {
     assert.equal((await cleanup.window.TestData.listPending()).length,0);
     await cleanup.close();
     console.log('PASS: server success/local deletion failure, idempotent cleanup retry');
+
+    // 保存データを持たないローカルfixtureを削除し、発行済み番号が再利用されないことを確認する。
+    server.session = null;
+    const previous = page('t_c',server,{connected:true});
+    await until(()=>!previous.node('prepareTestButton').disabled);
+    await previous.window.TestSession.signIn();
+    const first = await previous.window.TestSession.enroll('t_c');
+    const readCode = async id => (await db.query(
+      'select participant_code from public.participants where participant_id = $1',[id])).rows[0].participant_code;
+    const deletedCode = await readCode(first.participant_id);
+    await db.query('delete from public.participants where participant_id = $1',[first.participant_id]);
+    await previous.close();
+    server.session = null;
+    const next = page('t_c',server,{connected:true});
+    await until(()=>!next.node('prepareTestButton').disabled);
+    await next.window.TestSession.signIn();
+    const second = await next.window.TestSession.enroll('t_c');
+    assert.equal(Number((await readCode(second.participant_id)).slice(1)), Number(deletedCode.slice(1)) + 1);
+    await next.close();
+    console.log('PASS participant code: deleted number is not reused');
 
     // 接続なしの従来動作と比較する。追加2項目以外の集計・最終角度を照合する。
     for(const code of ['s_c','t_c','s_uc','t_uc']) {

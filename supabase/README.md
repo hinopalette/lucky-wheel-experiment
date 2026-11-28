@@ -12,6 +12,7 @@ STEP 5のランダム割当・参加者進捗テストは[STEP5.md](STEP5.md)を
 | --- | --- |
 | `migrations/202611280001_schema.sql` | 5テーブル、主キー、外部キー、CHECK、RLS、直接アクセスの禁止、確定データ保護 |
 | `migrations/202611280002_rpc.sql` | 本人確認、8人ブロック割当、進捗、開始、ゲーム保存、質問紙保存、表示時刻のRPC |
+| `migrations/202611280003_participant_code.sql` | 研究者向け管理用IDを既存参加者に付与し、新規登録時に自動発行 |
 | `tests/01_integration.sql` | fixtureで検証し、最後にROLLBACKする統合テスト |
 | `tests/02_concurrency_prepare.sql` | 空のtestプロジェクトに競合テスト用のAuth fixtureを2人作成 |
 | `tests/03_concurrency_session_a.sql` | 接続Aで割当後10秒間ロックを保持 |
@@ -19,15 +20,15 @@ STEP 5のランダム割当・参加者進捗テストは[STEP5.md](STEP5.md)を
 | `tests/05_concurrency_verify.sql` | 競合テスト結果を検証し、募集を閉じる |
 | `DESIGN.md` | カラム、時刻、JSONのバージョン、RPC契約、未確定事項 |
 
-構築SQLは新規の実験専用Supabaseプロジェクトに番号順で一度だけ適用します。各ファイルはトランザクションになっているため、途中エラー時はそのファイル全体が取り消されます。1本目が成功し2本目が失敗した場合は、2本目の原因を解消してから2本目を適用します。既存テーブルに重ねる用途のSQLではありません。
+構築SQLは新規の実験専用Supabaseプロジェクトに番号順で一度だけ適用します。各ファイルはトランザクションになっているため、途中エラー時はそのファイル全体が取り消されます。1本目が成功し2本目が失敗した場合は、2本目の原因を解消してから2本目を適用します。3本目は既存のテスト用プロジェクトにも単独で適用できます。
 
 SQLは設定を`test`、募集を停止、同意・アプリ・質問紙の版を未設定として作成します。本実験への切替や自動削除は行いません。
 
 ## 管理画面での操作順
 
 1. Supabaseにログインし、作成済みプロジェクトを開きます。プロジェクト名とURLのプロジェクト識別子を確認します。実験用の既存テーブルや実参加者がいないことを確認してください。
-2. 今のプロジェクトをテスト用として使う方法を推奨します。必要なら管理画面のプロジェクト設定から分かりやすい表示名に変更してください。別の本実験用プロジェクトは後で作り、同じ2本のmigrationを適用します。無料枠のプロジェクト数を管理画面で確認してください。
-3. 左の`SQL Editor`を開き、`New query`で1本目のmigration全文を貼り付け、実行します。成功したら別のクエリで2本目を実行します。保存したSQLにキーやパスワードを書き足す必要はありません。
+2. 今のプロジェクトをテスト用として使う方法を推奨します。必要なら管理画面のプロジェクト設定から分かりやすい表示名に変更してください。別の本実験用プロジェクトは後で作り、同じ3本のmigrationを適用します。無料枠のプロジェクト数を管理画面で確認してください。
+3. 左の`SQL Editor`を開き、`New query`で各migrationの全文を番号順に1本ずつ実行します。キーやパスワードの追記は不要です。
 4. `Table Editor`でpublicの3テーブルを確認します。管理用2テーブルは`experiment_private`にあります。スキーマ選択に出ない場合はSQL Editorで確認できます。`experiment_private`をData APIの公開スキーマに追加しないでください。
 5. 次の読み取りSQLで、初期状態とRLSを確認できます。
 
@@ -52,6 +53,20 @@ where (n.nspname = 'public' and c.relname in
 
 管理画面の項目名は更新される場合があります。公式資料のリンク先も参照してください。
 
+## 既存のテスト用プロジェクトに管理用IDを追加する
+
+1. テスト用プロジェクトを開き、対象のプロジェクト識別子を確認します。
+2. 実験の利用が少ない時間に、`SQL Editor` の `New query` で [追加migration](migrations/202611280003_participant_code.sql) の全文を一度実行します。適用中は参加者テーブルの読み書きが待機します。
+3. `Table Editor` の `public.participants` で `participant_id` と `participant_code` を確認します。SQL Editorでも以下の読み取りクエリで両方の列を確認できます。
+
+```sql
+select participant_id, participant_code, condition_code, experiment_status
+from public.participants
+order by assigned_at, participant_id;
+```
+
+管理用IDはプロジェクトごとに独立して発番します。既存参加者への発番順は登録時刻順を保証しません。CSVには両方の列を含められます。QualtricsとRでの照合にはUUIDを使います。本実験用の新規プロジェクトには共通migration 3本を番号順に適用し、`test_support` のSQLは適用しません。
+
 ## CAPTCHAとレート制限は設定前の確認事項
 
 匿名認証はAuthの`signInAnonymously()`で行い、SQL関数で認証トークンを発行することはしません。新規参加者については同意操作の後に実行します。
@@ -73,7 +88,7 @@ where (n.nspname = 'public' and c.relname in
 
 ## テスト環境について
 
-ローカル検証ではPGliteのPostgreSQL実行環境にSupabaseのAuthテーブル・auth.uid()・DBロールの最小代替を用意し、2本のmigrationと01の統合テストを実行しました。実際のSupabaseサービス、JWT署名検証、PostgREST、CAPTCHA、ネットワーク、複数接続の待機はこの検証には含まれません。02〜05の本当の同時接続テストと実サービス認証テストは、管理画面での確認後に行います。
+ローカル検証ではPGliteのPostgreSQL実行環境にSupabaseのAuthテーブル・auth.uid()・DBロールの最小代替を用意し、初期migrationと01の統合テストを実行しました。実際のSupabaseサービス、JWT署名検証、PostgREST、CAPTCHA、ネットワーク、複数接続の待機はこの検証には含まれません。02〜05の本当の同時接続テストと実サービス認証テストは、管理画面での確認後に行います。
 
 ## 公式資料
 

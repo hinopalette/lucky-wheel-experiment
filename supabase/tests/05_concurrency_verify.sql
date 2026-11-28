@@ -4,6 +4,7 @@ do $$
 begin
   if (select run_mode <> 'test' from experiment_private.experiment_settings where id)
     or (select count(*) from public.participants) <> 2
+    or (select count(distinct participant_code) from public.participants) <> 2
     or (select count(*) from experiment_private.allocation_slots) <> 8
     or (select count(*) from experiment_private.allocation_slots where participant_id is not null) <> 2
     or (select count(distinct slot_no) from experiment_private.allocation_slots where participant_id is not null) <> 2
@@ -11,7 +12,7 @@ begin
       group by condition_code having count(*) <> 2) then
     raise exception 'Concurrency test failed';
   end if;
-  raise notice 'PASS: two participants, two distinct slots, one balanced block';
+  raise notice 'PASS: two participants, two distinct codes and slots, one balanced block';
 end;
 $$;
 update experiment_private.experiment_settings set enrollment_open = false where id;

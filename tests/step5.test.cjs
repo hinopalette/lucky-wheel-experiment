@@ -22,6 +22,7 @@ async function main() {
       'test_support/01_enroll_test_participant.sql','test_support/03_participant_flow.sql',
       'tests/07_participant_flow.sql','test_support/02_open_save_test.sql']) await db.exec(read(`supabase/${file}`));
     console.log('PASS SQL: eight-slot balance, registration retries, fixed progress, enrollment closed/live/ownership gates');
+    await db.exec(read('supabase/migrations/202611280003_participant_code.sql'));
 
     const fields = {
       get_flow_test_progress:[],get_my_progress:[],begin_game:[],
@@ -104,6 +105,9 @@ async function main() {
         assert.equal(server.uid(),retainedUid);
       } else await register(app);
       const uid=server.uid();
+      const readCode = async () => (await serial(() => db.query(
+        'select participant_code from public.participants where participant_id = $1',[uid]))).rows[0].participant_code;
+      const participantCode = await readCode();
       await app.node('flowEnroll').emit('click');
       const progress=await app.window.TestSession.progress();
       assert.equal(progress.participant_id,uid);
@@ -113,6 +117,7 @@ async function main() {
       await readyEntry(reload);
       assert.equal(server.uid(),uid);
       assert.equal((await reload.window.TestSession.progress()).condition_code,progress.condition_code);
+      assert.equal(await readCode(), participantCode);
       await reload.close();
       return {server,idb,locks,uid,code:progress.condition_code};
     }));
@@ -120,8 +125,11 @@ async function main() {
     assert.equal(balance.rows.length,4);
     balance.rows.forEach(row=>assert.equal(row.n,2));
     assert.equal(new Set(cohort.map(value=>value.uid)).size,8);
+    const codes = await db.query('select participant_code from public.participants order by participant_code');
+    assert.deepEqual(codes.rows.map(row=>row.participant_code),
+      Array.from({length:8},(_,index)=>`P000${index + 1}`));
     assert.equal((await db.query('select count(*)::int as n from experiment_private.allocation_slots where participant_id is not null')).rows[0].n,8);
-    console.log('PASS eight browsers: consent before authentication, unique IDs, 2 per condition, one slot per ID, reload restore');
+    console.log('PASS eight browsers: consent before authentication, unique UUIDs and codes, 2 per condition, one slot per ID, reload restore');
 
     // 4条件をサーバー割当のまま実行。URLのwrong・save_test指定は影響しない。
     for(const code of ['s_c','t_c','s_uc','t_uc']) {
