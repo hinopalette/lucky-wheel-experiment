@@ -111,7 +111,7 @@ function renderCondition() {
 
     if (condition.inputType === "touch") {
       document.getElementById("inputInstruction").textContent =
-        "タップして";
+        "画面をタップして";
       startButton.textContent = "ゲームを開始";
       wheelArea.classList.add("touch-input");
       updateDebug();
