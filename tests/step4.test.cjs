@@ -15,7 +15,9 @@ class Element {
   constructor() {
     this.textContent = ''; this.innerHTML = ''; this.disabled = false;
     this.hidden = false; this.checked = false; this.open = true; this.style = {};
-    this.attributes = {}; this.listeners = new Map(); this.classList = {add() {}};
+    const classes = new Set();
+    this.attributes = {}; this.listeners = new Map();
+    this.classList = {add: name => classes.add(name), contains: name => classes.has(name)};
     this.parentElement = {hidden:false};
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -57,6 +59,9 @@ function page(code, server, options = {}) {
     return nodes.get(id);
   };
   if (options.instructions) node('gameInstructionsContent').hidden = true;
+  node('questionnaireActions').hidden = true;
+  node('questionnaireButton').hidden = true;
+  node('questionnaireButton').disabled = true;
   if (options.researchEntry) {
     const form = node('researchConsentForm');
     const checks = Array.from({length: 4}, (_, index) => node(`researchCheck${index}`));

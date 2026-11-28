@@ -11,6 +11,7 @@ window.ParticipantFlowEnabled = window.ResearchConsentEnabled ||
 window.SaveTestEnabled = !window.ParticipantFlowEnabled &&
   new URLSearchParams(window.location.search).get("save_test") === "1";
 window.ConnectedGameEnabled = window.ParticipantFlowEnabled || window.SaveTestEnabled;
+window.QuestionnaireUrl = "https://utokyoeducation.qualtrics.com/jfe/form/SV_4IqyZUU7iZdBKVE";
 
 // 公開可能な接続情報のみ。テスト専用プロジェクトへ接続する。
 window.SaveTestConfig = Object.freeze({

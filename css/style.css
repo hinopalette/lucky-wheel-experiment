@@ -169,6 +169,24 @@ button:disabled {
   color: #555;
 }
 
+.questionnaire-actions {
+  margin-top: 20px;
+}
+
+.questionnaire-actions p {
+  font-size: 16px;
+  font-weight: normal;
+}
+
+.questionnaire-actions button {
+  min-height: 44px;
+  margin: 12px auto 0;
+}
+
+.questionnaire-actions [hidden] {
+  display: none;
+}
+
 .debug {
   display: none;
   margin-top: 6px;

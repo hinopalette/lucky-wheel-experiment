@@ -4,6 +4,7 @@
 window.SaveTest = (() => {
   const randomFlow = window.ParticipantFlowEnabled;
   const enabled = window.ConnectedGameEnabled;
+  const researchFlow = window.ResearchConsentEnabled;
   let ready = false;
   let busy = false;
   let participant = null;
@@ -13,6 +14,7 @@ window.SaveTest = (() => {
   let modalShown = false;
   let canVerifyDuplicate = false;
   let tabLockHeld = false;
+  let questionnaireUrl = null;
 
   const panel = document.getElementById("saveTestPanel");
   const heading = document.getElementById("saveTestHeading");
@@ -24,11 +26,17 @@ window.SaveTest = (() => {
   const duplicateButton = document.getElementById("duplicateSaveButton");
   const newButton = document.getElementById("newTestParticipantButton");
   const progressLink = document.getElementById("participantProgressLink");
+  const questionnaireActions = document.getElementById("questionnaireActions");
+  const questionnaireStatus = document.getElementById("questionnaireStatus");
+  const questionnaireRetry = document.getElementById("questionnaireRetry");
+  const questionnaireButton = document.getElementById("questionnaireButton");
 
   function updateButtons() {
     prepareButton.disabled = busy || !tabLockHeld;
     retryButton.disabled = busy;
     retryButton.hidden = !finishedGame && !memoryEnvelope && !pendingEnvelope;
+    questionnaireRetry.hidden = retryButton.hidden;
+    questionnaireRetry.disabled = busy;
     duplicateButton.disabled = busy;
     duplicateButton.hidden = !canVerifyDuplicate;
     newButton.disabled = busy || !tabLockHeld || !!finishedGame || !!memoryEnvelope || !!pendingEnvelope;
@@ -42,7 +50,33 @@ window.SaveTest = (() => {
   function showState(label, text) {
     heading.textContent = `${randomFlow ? "参加フローテスト" : "保存テスト"}・${label}`;
     message.textContent = text;
+    if (researchFlow && !questionnaireActions.hidden) {
+      questionnaireStatus.textContent = text;
+    }
     updateButtons();
+  }
+
+  function showQuestionnaireReady() {
+    questionnaireActions.hidden = false;
+    const { participant_id: id, condition_code: code } = participant;
+    if (typeof id !== "string" || !id.trim() ||
+        !Object.prototype.hasOwnProperty.call(CONDITIONS, code)) {
+      showState("確認が必要です", "参加情報を確認できません。ページを再読み込みしてください。");
+      return;
+    }
+    const url = new URL(window.QuestionnaireUrl);
+    url.searchParams.set("participant_id", id);
+    url.searchParams.set("condition", code);
+    questionnaireUrl = url.href;
+    showState("保存成功", "ゲームは終了しました。下のボタンからアンケートにお進みください。");
+    questionnaireButton.hidden = false;
+    questionnaireButton.disabled = false;
+  }
+
+  function restoreResult() {
+    questionnaireActions.hidden = false;
+    resultModal.classList.add("visible");
+    onModalShown();
   }
 
   function showParticipant() {
@@ -113,12 +147,29 @@ window.SaveTest = (() => {
     participant = value;
     showParticipant();
     if (pendingEnvelope) {
+      if (researchFlow) {
+        window.ExperimentFlow.validate(value);
+        if (value.participant_id !== pendingEnvelope.participantId) {
+          throw new Error("未送信データと参加登録が一致しません。");
+        }
+        restoreResult();
+        showState("未送信データあり", "ゲームデータを再送信してください。");
+        return;
+      }
       showState("未送信データあり", `確定済みデータ ${pendingEnvelope.rawBytes.toLocaleString()} bytesを再送できます。ゲームの再実施は不要です。`);
       return;
     }
-    if (randomFlow && window.ExperimentFlow.decide(value, false) !== "game") {
-      window.location.replace(window.ExperimentFlow.entryUrl);
-      return;
+    if (randomFlow) {
+      const route = window.ExperimentFlow.decide(value, false);
+      if (researchFlow && route === "questionnaire") {
+        restoreResult();
+        showQuestionnaireReady();
+        return;
+      }
+      if (route !== "game") {
+        window.location.replace(window.ExperimentFlow.entryUrl);
+        return;
+      }
     }
     if (value.experiment_status === "game_saved" || value.experiment_status === "completed") {
       const receipt = await window.TestData.getReceipt(value.participant_id);
@@ -191,6 +242,10 @@ window.SaveTest = (() => {
     memoryEnvelope = null;
     finishedGame = null;
     pendingEnvelope = null;
+    if (researchFlow) {
+      showQuestionnaireReady();
+      return;
+    }
     canVerifyDuplicate = true;
     if (randomFlow) {
       progressLink.href = window.ExperimentFlow.entryUrl;
@@ -200,7 +255,13 @@ window.SaveTest = (() => {
   }
 
   async function savePending() {
-    showState("データ送信中", "一時保存した確定済みデータを送信しています。");
+    if (researchFlow && pendingEnvelope && pendingEnvelope.participantId !== participant?.participant_id) {
+      throw new Error("未送信データと参加登録が一致しません。");
+    }
+    if (researchFlow) questionnaireActions.hidden = false;
+    showState("データ送信中", researchFlow
+      ? "データを保存しています…"
+      : "一時保存した確定済みデータを送信しています。");
     if (finishedGame && !memoryEnvelope) {
       memoryEnvelope = window.TestData.createEnvelope(finishedGame.rawData, participant, finishedGame.completedAt);
     }
@@ -223,7 +284,7 @@ window.SaveTest = (() => {
     } finally {
       busy = false;
       updateButtons();
-      if (modalShown) panel.hidden = false;
+      if (modalShown && !researchFlow) panel.hidden = false;
     }
   }
 
@@ -231,7 +292,7 @@ window.SaveTest = (() => {
     if (!enabled) return;
     modalShown = true;
     panel.open = false;
-    panel.hidden = false;
+    panel.hidden = researchFlow;
   }
 
   async function switchParticipant() {
@@ -249,6 +310,14 @@ window.SaveTest = (() => {
     panel.hidden = false;
     prepareButton.addEventListener("click", () => act(prepare));
     retryButton.addEventListener("click", () => act(savePending));
+    if (researchFlow) {
+      questionnaireRetry.addEventListener("click", () => act(savePending));
+      questionnaireButton.addEventListener("click", () => {
+        if (!questionnaireUrl || questionnaireButton.disabled) return;
+        questionnaireButton.disabled = true;
+        window.location.assign(questionnaireUrl);
+      });
+    }
     duplicateButton.addEventListener("click", () => act(async () => {
       showState("再送信中", "直前に成功したものと同じデータを再送して、重複防止を確認します。");
       showSaveResult(await window.TestData.verifyDuplicate());

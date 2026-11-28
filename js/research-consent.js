@@ -38,13 +38,13 @@
         window.location.assign("game-instructions.html");
         return;
       case "recover":
+      case "questionnaire":
         window.location.assign(window.ExperimentFlow.gameUrl);
         return;
       case "interrupted":
         throw new Error("実験は開始済みです。このブラウザでは再実施できません。");
-      case "questionnaire":
       case "complete":
-        throw new Error("ゲームデータは保存済みです。このブラウザでは再実施できません。");
+        throw new Error("この実験は完了しています。");
       default:
         throw new Error("参加登録を確認できませんでした。もう一度お試しください。");
     }

@@ -45,6 +45,7 @@
         show(CONDITIONS[progress.condition_code], flow.gameUrl);
         return;
       case "recover":
+      case "questionnaire":
         window.location.replace(flow.gameUrl);
         return;
       default:

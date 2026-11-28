@@ -329,12 +329,64 @@ async function main() {
 
     const game = page('wrong',server,researchGameOptions);
     await until(()=>game.window.SaveTest.ready);
-    await play(game,game.run('conditionCode'));
-    await until(()=>game.node('saveTestHeading').textContent.includes('保存成功'));
-    assert.equal(game.node('participantProgressLink').href,'research-consent.html');
-    assert.ok(server.events.slice(priorEvents).includes('submit_game'));
+    const researchParticipantId = (await game.window.TestSession.getUser()).id;
+    const assignedCode = game.run('conditionCode');
+    server.fail = 'before';
+    await play(game,assignedCode);
+    assert.equal(game.node('questionnaireStatus').textContent,'データを保存しています…');
+    await until(()=>game.node('saveTestHeading').textContent.includes('保存失敗'));
+    assert.equal(game.node('questionnaireButton').disabled,true);
+    assert.equal(game.node('questionnaireRetry').hidden,false);
+    await game.node('questionnaireButton').emit('click');
+    assert.equal(game.window.redirected,undefined);
     await game.close();
-    console.log('PASS research consent: four checks, no pre-consent authentication, double submit guard, enrollment retry, and game save');
+
+    const retry = page('wrong',server,researchGameOptions);
+    await until(()=>retry.node('saveTestHeading').textContent.includes('未送信'));
+    assert.equal(retry.node('startButton').disabled,true);
+    assert.equal(retry.node('questionnaireButton').hidden,true);
+    assert.equal(retry.node('resultModal').classList.contains('visible'),true);
+    server.fail = null;
+    await retry.node('questionnaireRetry').emit('click');
+    assert.equal(retry.node('questionnaireButton').disabled,false);
+    assert.equal(retry.node('questionnaireRetry').hidden,true);
+    await retry.close();
+
+    const savedConsent = page('wrong',server,{researchEntry:true,indexedDB:idb,locks});
+    const savedForm = savedConsent.node('researchConsentForm');
+    for (const check of savedForm.querySelectorAll()) check.checked = true;
+    await savedForm.emit('change');
+    const savedTransition = savedForm.emit('submit',{preventDefault() {}});
+    await until(()=>savedConsent.window.redirected === gameUrl);
+    await savedConsent.close();
+    await savedTransition;
+
+    const restored = page('wrong',server,researchGameOptions);
+    await until(()=>!restored.node('questionnaireButton').disabled);
+    assert.equal(restored.node('startButton').disabled,true);
+    assert.equal(restored.node('resultModal').classList.contains('visible'),true);
+    const eventsBeforeSurvey = server.events.length;
+    const surveyNavigations = [];
+    restored.window.location.assign = url => surveyNavigations.push(new URL(url));
+    await Promise.all([restored.node('questionnaireButton').emit('click'),restored.node('questionnaireButton').emit('click')]);
+    assert.equal(surveyNavigations.length,1);
+    const [survey] = surveyNavigations;
+    assert.equal(survey.origin + survey.pathname,'https://utokyoeducation.qualtrics.com/jfe/form/SV_4IqyZUU7iZdBKVE');
+    assert.equal(survey.searchParams.get('participant_id'),researchParticipantId);
+    assert.equal(survey.searchParams.get('condition'),assignedCode);
+    assert.equal(server.events.length,eventsBeforeSurvey);
+    await restored.close();
+
+    const savedProgress = await db.query('select * from public.participants where participant_id = $1',[researchParticipantId]);
+    const { condition_code, input_type, reward_certainty, run_mode, app_version, game_schema_version } = savedProgress.rows[0];
+    server.override = {registered:true, condition_code, input_type, reward_certainty, run_mode,
+      app_version, game_schema_version, experiment_status:'game_saved', next_page:'questionnaire'};
+    const missing = page('wrong',server,researchGameOptions);
+    await until(()=>missing.node('questionnaireStatus').textContent.includes('参加情報を確認できません'));
+    assert.equal(missing.node('questionnaireButton').disabled,true);
+    assert.equal(missing.window.redirected,undefined);
+    await missing.close();
+    console.log('PASS research consent and Qualtrics: save gating, retry, reload, server parameters, missing ID, and single navigation');
 
   } finally {await db.close();}
 }

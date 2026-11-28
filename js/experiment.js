@@ -1,6 +1,6 @@
 "use strict";
 
-// ページや表示を決める共通の規則。質問紙・終了画面の本文は後のSTEPで作る。
+// サーバーの進捗から次のページや表示を決める。
 window.ExperimentFlow = (() => {
   const gameUrl = window.ResearchConsentEnabled
     ? "index.html?participant_flow=1&research_consent=1"
