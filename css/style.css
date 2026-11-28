@@ -47,8 +47,6 @@ main {
 /* 操作説明 */
 .instruction {
   margin: 0;
-  /* Uncertainの4行に合わせ、全条件で同じ領域を確保する */
-  min-height: 6.4em;
   text-align: center;
   font-size: clamp(13px, 4.25vw, 17px);
   font-weight: normal;
