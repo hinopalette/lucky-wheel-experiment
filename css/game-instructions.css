@@ -3,6 +3,10 @@
   font-size: 1rem;
 }
 
+.game-instructions-name {
+  color: #bc1839;
+}
+
 #gameInstructionsContent:not([hidden]) {
   display: grid;
   gap: 20px;
