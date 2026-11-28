@@ -276,6 +276,7 @@ async function main() {
       assert.match(preview.node('rewardChance').textContent, code.endsWith('_uc') ? /必ず獲得/ : /100％/);
       assert.equal(preview.node('rewardDetailText').textContent.includes('50％'), code.endsWith('_uc'));
       assert.match(preview.node('operationInstruction').textContent, code.startsWith('s_') ? /スマートフォンを振って/ : /ルーレットをタップ/);
+      assert.equal(preview.node('sensorPermissionNote').hidden, !code.startsWith('s_'));
       await preview.node('goToGame').emit('click');
       assert.equal(preview.window.redirected, `index.html?condition=${code}`);
       await preview.close();

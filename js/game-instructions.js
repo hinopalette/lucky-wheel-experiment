@@ -22,6 +22,7 @@
     document.getElementById("operationDuration").textContent = shake
       ? "振る操作は、好きなだけ続けることができます。"
       : "タップ操作は、好きなだけ続けることができます。";
+    document.getElementById("sensorPermissionNote").hidden = !shake;
     button.addEventListener("click", () => {
       if (button.disabled) return;
       button.disabled = true;

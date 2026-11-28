@@ -7,6 +7,14 @@
   color: #bc1839;
 }
 
+.sensor-permission-note {
+  font-size: 0.875em;
+}
+
+.sensor-permission-note strong {
+  color: #bc1839;
+}
+
 #gameInstructionsContent:not([hidden]) {
   display: grid;
   gap: 20px;
