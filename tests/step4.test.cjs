@@ -65,6 +65,7 @@ function page(code, server, options = {}) {
   }
   let now = 1000;
   const timers = [];
+  let nextFrame = null;
   const logs = [];
   const window = new Element();
   window.location = {pathname: options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
@@ -81,7 +82,8 @@ function page(code, server, options = {}) {
     document: {getElementById: node, querySelector: () => node('wheel'),
       createElementNS: () => new Element(), createElement: () => new Element(), head: new Element()},
     performance: {now: () => now},
-    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    requestAnimationFrame(callback) {nextFrame=callback; return 1;},
+    cancelAnimationFrame() {nextFrame=null;},
     setInterval: () => 1, clearInterval() {},
     // RPC timeoutには実タイマー、結果表示には手動タイマーを使う。
     setTimeout(callback, delay) {
@@ -106,6 +108,11 @@ function page(code, server, options = {}) {
     vm.runInContext(source, context, {filename: `js/${file}.js`});
   }
   return {context,window,node,logs,timers,run: source => vm.runInContext(source,context),
+    renderFrame() {
+      const callback = nextFrame;
+      nextFrame = null;
+      callback(now);
+    },
     time(value) {now=value;}, async close() {await window.emit('pagehide'); await new Promise(resolve=>setTimeout(resolve,0));}};
 }
 
@@ -248,6 +255,15 @@ async function main() {
       assert.ok(app.node('saveTestMessage').textContent.includes('再送確認'));
       const count=await db.query('select count(*)::int as n from public.game_records where participant_id=$1',[participantId]);
       assert.equal(count.rows[0].n,1);
+      assert.equal(app.node('rewardLogos').attributes.visibility,'visible');
+      if (!code.endsWith('_uc')) {
+        assert.equal(app.node('cokeLogo').attributes.width,'112');
+        assert.equal(app.timers.length,0);
+        app.renderFrame();
+        assert.equal(app.timers.length,0);
+        app.renderFrame();
+      }
+      assert.equal(app.timers.length,1);
       app.timers[0]();
       assert.equal(app.node('saveTestPanel').hidden,false);
       await app.close();

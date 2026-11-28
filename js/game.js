@@ -292,18 +292,23 @@ function checkInactivity() {
 // ==================================
 
 function showRewardLogos(finalAngle) {
+  const cokeLogo = document.getElementById("cokeLogo");
   if (condition.rewardCertainty === "uncertain") {
     // 針は上向きが0度で時計回り。0度は右、180度は左に含める。
     const angle = ((finalAngle % 360) + 360) % 360;
     const pointsRight = angle < 180;
 
-    document.getElementById("cokeLogo").setAttribute(
-      "x", pointsRight ? "159" : "77"
-    );
+    cokeLogo.setAttribute("x", pointsRight ? "159" : "77");
     document.getElementById("spriteLogo").setAttribute(
       "x", pointsRight ? "77" : "159"
     );
     document.getElementById("spriteLogo").setAttribute("visibility", "visible");
+  } else {
+    // 中央の針と重なってもロゴが見えるよう、単独表示では大きくする。
+    cokeLogo.setAttribute("x", "94");
+    cokeLogo.setAttribute("y", "118");
+    cokeLogo.setAttribute("width", "112");
+    cokeLogo.setAttribute("height", "38");
   }
 
   document.getElementById("rewardLogos").setAttribute("visibility", "visible");
@@ -372,10 +377,18 @@ function finishGame() {
     record
   );
 
-  setTimeout(() => {
-    resultModal.classList.add("visible");
-    window.SaveTest?.onModalShown();
-  }, REWARD_REVEAL_DELAY_MS);
+  const scheduleResult = () => {
+    setTimeout(() => {
+      resultModal.classList.add("visible");
+      window.SaveTest?.onModalShown();
+    }, REWARD_REVEAL_DELAY_MS);
+  };
+  if (condition.rewardCertainty === "certain") {
+    // ロゴが描画されるフレームを挟んでから、表示時間を計り始める。
+    requestAnimationFrame(() => requestAnimationFrame(scheduleResult));
+  } else {
+    scheduleResult();
+  }
 
   // ブラウザ内に保持する。再読み込みやタブ終了で消えるため、事前に取り出す。
   window.experimentData = {
