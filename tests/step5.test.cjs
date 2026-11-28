@@ -258,6 +258,27 @@ async function main() {
     assert.equal(direct.node('startButton').disabled,true);
     await direct.close();
 
+    const previewEvents = server.events.length;
+    for (const code of ['s_c', 's_uc', 't_c', 't_uc']) {
+      const preview = page(code, server, {
+        instructions: true, indexedDB: idb, locks,
+        search: `?preview=1&condition=${code}&save_test=1`
+      });
+      assert.equal(preview.node('gameInstructionsContent').hidden, false);
+      assert.match(preview.node('rewardChance').textContent, code.endsWith('_uc') ? /必ず獲得/ : /100％/);
+      assert.equal(preview.node('rewardDetailText').textContent.includes('50％'), code.endsWith('_uc'));
+      assert.match(preview.node('operationInstruction').textContent, code.startsWith('s_') ? /スマートフォンを振って/ : /ルーレットをタップ/);
+      await preview.node('goToGame').emit('click');
+      assert.equal(preview.window.redirected, `index.html?condition=${code}`);
+      await preview.close();
+    }
+    const invalid = page('wrong', server, {instructions:true, search:'?preview=1&condition=constructor'});
+    assert.match(invalid.node('gameInstructionsStatus').textContent, /確認/);
+    assert.equal(invalid.window.redirected, undefined);
+    await invalid.close();
+    assert.equal(server.events.length, previewEvents);
+    console.log('PASS four instruction previews and invalid preview, with no Supabase operations');
+
     const priorEvents = server.events.length;
     const entry = page('wrong',server,{researchEntry:true,indexedDB:idb,locks});
     const form = entry.node('researchConsentForm');
@@ -285,11 +306,26 @@ async function main() {
     assert.match(entry.node('researchConsentStatus').textContent,/response loss/);
     const transition = submit();
     await until(()=>!!entry.window.redirected);
-    assert.equal(entry.window.redirected,gameUrl);
+    assert.equal(entry.window.redirected,'game-instructions.html');
     assert.equal(start.disabled,true);
     assert.deepEqual(server.events.slice(priorEvents),['signIn','enroll_flow_test_participant','get_flow_test_progress']);
     await entry.close();
     await transition;
+
+    const instructions = page('wrong',server,{
+      instructions:true, indexedDB:idb, locks, search:'?condition=wrong'
+    });
+    await until(()=>instructions.node('gameInstructionsContent').hidden === false);
+    const eventsBeforeGame = ['signIn','enroll_flow_test_participant','get_flow_test_progress','get_flow_test_progress'];
+    assert.deepEqual(server.events.slice(priorEvents), eventsBeforeGame);
+    let navigations = 0;
+    const assign = instructions.window.location.assign;
+    instructions.window.location.assign = url => { navigations++; assign(url); };
+    await Promise.all([instructions.node('goToGame').emit('click'),instructions.node('goToGame').emit('click')]);
+    assert.equal(navigations,1);
+    assert.equal(instructions.window.redirected,gameUrl);
+    assert.deepEqual(server.events.slice(priorEvents), eventsBeforeGame);
+    await instructions.close();
 
     const game = page('wrong',server,researchGameOptions);
     await until(()=>game.window.SaveTest.ready);

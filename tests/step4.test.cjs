@@ -56,6 +56,7 @@ function page(code, server, options = {}) {
     if (!nodes.has(id)) nodes.set(id, new Element());
     return nodes.get(id);
   };
+  if (options.instructions) node('gameInstructionsContent').hidden = true;
   if (options.researchEntry) {
     const form = node('researchConsentForm');
     const checks = Array.from({length: 4}, (_, index) => node(`researchCheck${index}`));
@@ -68,7 +69,7 @@ function page(code, server, options = {}) {
   let nextFrame = null;
   const logs = [];
   const window = new Element();
-  window.location = {pathname: options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
+  window.location = {pathname: options.instructions ? '/game-instructions.html' : options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
     search: options.search ?? `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
     reload() { window.reloaded = true; }, assign(url) {window.redirected=url;}, replace(url) {window.redirected=url;}};
   window.isSecureContext = true;
@@ -96,6 +97,8 @@ function page(code, server, options = {}) {
   const context = vm.createContext(sandbox);
   const files = options.baseline
     ? ['config','game','input','main']
+    : options.instructions
+      ? ['public-config','supabase','data','session','config','experiment','game-instructions']
     : options.researchEntry
       ? ['public-config','supabase','data','session','config','experiment','research-consent']
       : options.entry

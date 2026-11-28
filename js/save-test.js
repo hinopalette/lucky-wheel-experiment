@@ -46,7 +46,7 @@ window.SaveTest = (() => {
   }
 
   function showParticipant() {
-    if (participant) {
+    if (participant && !window.ResearchConsentEnabled) {
       information.textContent = `参加者ID ${participant.participant_id}\n条件 ${participant.condition_code}`;
     }
   }

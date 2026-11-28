@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ゲームの説明</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/research-consent.css">
+  <link rel="stylesheet" href="css/game-instructions.css">
+</head>
+<body>
+<header class="research-consent-header">
+  <h1>ゲームの説明</h1>
+</header>
+<main class="research-consent game-instructions">
+  <div id="gameInstructionsContent" hidden>
+    <div class="reward-explanation">
+      <p>これから、報酬を獲得するための「ラッキールーレットゲーム」をプレイしていただきます。</p>
+      <p>報酬はゲーム終了後にのみ明らかにされます。</p>
+      <p><strong id="rewardChance"></strong></p>
+      <p id="rewardDetail" hidden><strong id="rewardDetailText"></strong></p>
+    </div>
+    <hr>
+    <div class="operation-explanation">
+      <p><strong id="operationInstruction"></strong></p>
+      <p id="operationDuration"></p>
+    </div>
+    <button id="goToGame" type="button" disabled>ゲームを開始する</button>
+  </div>
+  <p id="gameInstructionsStatus" role="status"></p>
+</main>
+<script src="js/public-config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/data.js"></script>
+<script src="js/session.js"></script>
+<script src="js/config.js"></script>
+<script src="js/experiment.js"></script>
+<script src="js/game-instructions.js"></script>
+</body>
+</html>

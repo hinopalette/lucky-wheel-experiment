@@ -35,6 +35,8 @@
     // 次の画面はここで決める。未送信データは既存の再送画面へ渡す。
     switch (window.ExperimentFlow.decide(progress, pending.length > 0)) {
       case "game":
+        window.location.assign("game-instructions.html");
+        return;
       case "recover":
         window.location.assign(window.ExperimentFlow.gameUrl);
         return;

@@ -22,9 +22,20 @@ Supabaseへの保存テストは[STEP 4の設定・確認手順](supabase/STEP4.
 
 ## 研究説明・同意画面
 
-動作確認用の入口は `research-consent.html` です。4項目を確認し開始ボタンを押すと、既存のテスト用Supabaseで参加登録と割付を行い、ゲームの開始画面へ進みます。従来の仮画面とは匿名認証と一時保存を分けています。
+動作確認用の入口は `research-consent.html` です。4項目を確認し開始ボタンを押すと、既存のテスト用Supabaseで参加登録と割付を行い、割付に対応する「ゲームの説明」へ進みます。「ゲームを開始する」を押すとゲーム画面が開き、ゲーム画面の開始ボタンから操作を開始します。従来の仮画面とは匿名認証と一時保存を分けています。
 
 接続先と同意版は既存のテスト設定を使用します。本募集には、本番用の接続と同意版の設定、質問紙と終了画面が必要です。
+
+## ゲーム事前教示のプレビュー
+
+プロジェクトのルートで `python3 -m http.server 8000 --bind 127.0.0.1` を実行すると、以下のURLで確認できます。
+
+- [s_c](http://127.0.0.1:8000/game-instructions.html?preview=1&condition=s_c)
+- [s_uc](http://127.0.0.1:8000/game-instructions.html?preview=1&condition=s_uc)
+- [t_c](http://127.0.0.1:8000/game-instructions.html?preview=1&condition=t_c)
+- [t_uc](http://127.0.0.1:8000/game-instructions.html?preview=1&condition=t_uc)
+
+プレビューは参加登録・割付・Supabase保存を行わず、ボタンから条件指定の単体ゲームを開きます。
 
 ## 重要
 JavaScriptは従来どおりの通常の `<script>` を順に読み込み、**config → game → input → main** の順序を維持してください。

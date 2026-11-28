@@ -1,0 +1,43 @@
+.game-instructions {
+  min-height: 0;
+  font-size: 1rem;
+}
+
+#gameInstructionsContent:not([hidden]) {
+  display: grid;
+  gap: 20px;
+}
+
+.game-instructions :is(.reward-explanation, .operation-explanation) {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+/* 長い教示文に合わせて、区切り線とボタンの位置をそろえる。 */
+.game-instructions .reward-explanation {
+  min-height: calc(10lh + 36px);
+}
+
+.game-instructions .operation-explanation {
+  min-height: calc(4lh + 12px);
+}
+
+@media (min-width: 400px) {
+  .game-instructions .reward-explanation {
+    min-height: calc(8lh + 36px);
+  }
+
+  .game-instructions .operation-explanation {
+    min-height: calc(3lh + 12px);
+  }
+}
+
+.game-instructions button {
+  min-height: 44px;
+  font-size: inherit;
+}
+
+#gameInstructionsStatus:empty {
+  display: none;
+}
