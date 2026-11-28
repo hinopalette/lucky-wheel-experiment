@@ -176,6 +176,7 @@ button:disabled {
 .questionnaire-actions p {
   font-size: 16px;
   font-weight: normal;
+  white-space: pre-line;
 }
 
 .questionnaire-actions button {

@@ -68,7 +68,7 @@ window.SaveTest = (() => {
     url.searchParams.set("participant_id", id);
     url.searchParams.set("condition", code);
     questionnaireUrl = url.href;
-    showState("保存成功", "ゲームは終了しました。下のボタンからアンケートにお進みください。");
+    showState("保存成功", "ゲームは終了しました。\n下のボタンからアンケートにお進みください。");
     questionnaireButton.hidden = false;
     questionnaireButton.disabled = false;
   }
