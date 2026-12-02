@@ -6,6 +6,8 @@ STEP 4の追加RPC・匿名認証設定・ゲーム保存テストは[STEP4.md](
 
 STEP 5のランダム割当・参加者進捗テストは[STEP5.md](STEP5.md)を参照してください。追加SQLは`test_support/03_participant_flow.sql`、ROLLBACK付きテストは`tests/07_participant_flow.sql`です。
 
+募集経路・報酬コードの追加とQualtricsでの設定は[募集経路と報酬コードの設定](RECRUITMENT.md)を参照してください。
+
 ## ファイルと適用順
 
 | ファイル | 用途 |

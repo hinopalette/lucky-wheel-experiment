@@ -5,14 +5,17 @@
   const checks = [...form.querySelectorAll('input[type="checkbox"]')];
   const start = form.querySelector('button[type="submit"]');
   const status = document.getElementById("researchConsentStatus");
+  const sourceStatus = document.getElementById("researchSourceStatus");
   let busy = false;
+  let source = "unknown";
+  let registered = false;
 
   function allChecked() {
     return checks.every(check => check.checked);
   }
 
   function updateButton() {
-    start.disabled = busy || !allChecked();
+    start.disabled = busy || (!registered && (source === "unknown" || !allChecked()));
   }
 
   async function continueExperiment() {
@@ -27,9 +30,11 @@
       throw new Error("未送信データの参加登録を確認できません。ブラウザの保存データは削除しないでください。");
     }
     if (!progress.registered) {
+      if (registered || !allChecked()) throw new Error("参加情報を再確認するため、ページを再読み込みしてください。");
+      if (source === "unknown") throw new Error("募集元から案内された参加用リンクを開いてください。");
       await window.TestData.checkStorage();
       await window.TestSession.signIn();
-      progress = await window.TestSession.enrollRandom();
+      progress = await window.TestSession.enrollResearch(source);
     }
 
     // 次の画面はここで決める。未送信データは既存の再送画面へ渡す。
@@ -50,12 +55,41 @@
     }
   }
 
+  async function prepare() {
+    const pendingSource = window.RecruitmentSource.capture();
+    const user = await window.TestSession.getUser();
+    const progress = user ? await window.TestSession.progress() : { registered: false };
+    registered = progress.registered;
+    source = registered ? progress.recruitment_source ?? "unknown" : pendingSource;
+    if (source === "unknown" && !registered) {
+      sourceStatus.textContent = "募集経路を確認できません。募集元から案内された参加用リンクを開いてください。";
+      return;
+    }
+    if (source !== "unknown") {
+      if (source === "crowdworks") {
+        document.getElementById("researchRewardSentence").textContent =
+          "クラウドワークスに掲載した報酬体系とその配布方法に従う。";
+      }
+      document.getElementById("researchRewardExplanation").hidden = false;
+    }
+    if (registered) {
+      form.querySelector("fieldset").hidden = true;
+      document.getElementById("consentInstructions").hidden = true;
+      document.getElementById("researchConsentStartNote").hidden = true;
+      start.textContent = "実験を再開する";
+      checks.forEach(check => { check.required = false; });
+    }
+    form.hidden = false;
+    updateButton();
+  }
+
   form.reset();
   updateButton();
+  prepare().catch(error => { sourceStatus.textContent = error.message; });
   form.addEventListener("change", updateButton);
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy || !allChecked()) return;
+    if (start.disabled) return;
 
     busy = true;
     checks.forEach(check => { check.disabled = true; });

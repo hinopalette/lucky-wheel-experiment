@@ -1,0 +1,23 @@
+.reward-code {
+  min-height: auto;
+}
+
+.reward-code input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid #66717d;
+  border-radius: 6px;
+  font: 700 1.5rem ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.reward-code button {
+  min-height: 44px;
+}

@@ -67,6 +67,7 @@ window.SaveTest = (() => {
     const url = new URL(window.QuestionnaireUrl);
     url.searchParams.set("participant_id", id);
     url.searchParams.set("condition", code);
+    url.searchParams.set("recruitment_source", participant.recruitment_source ?? "unknown");
     questionnaireUrl = url.href;
     showState("保存成功", "ゲームは終了しました。\n下のボタンからアンケートにお進みください。");
     questionnaireButton.hidden = false;
@@ -86,7 +87,7 @@ window.SaveTest = (() => {
   }
 
   function validateParticipant(value) {
-    if (value.run_mode !== "test") throw new Error("テスト参加者だけが利用できます。");
+    if (value.run_mode !== "test" && !researchFlow) throw new Error("テスト参加者だけが利用できます。");
     participant = value;
     showParticipant();
     if (randomFlow) {

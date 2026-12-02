@@ -66,7 +66,8 @@ function page(code, server, options = {}) {
     const form = node('researchConsentForm');
     const checks = Array.from({length: 4}, (_, index) => node(`researchCheck${index}`));
     form.querySelectorAll = () => checks;
-    form.querySelector = () => node('researchStart');
+    form.hidden = true;
+    form.querySelector = selector => node(selector === 'fieldset' ? 'researchChecks' : 'researchStart');
     form.reset = () => checks.forEach(check => {check.checked = false;});
   }
   let now = 1000;
@@ -74,17 +75,19 @@ function page(code, server, options = {}) {
   let nextFrame = null;
   const logs = [];
   const window = new Element();
-  window.location = {pathname: options.instructions ? '/game-instructions.html' : options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
+  window.location = {pathname: options.reward ? '/reward-code.html' : options.instructions ? '/game-instructions.html' : options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
     search: options.search ?? `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
     reload() { window.reloaded = true; }, assign(url) {window.redirected=url;}, replace(url) {window.redirected=url;}};
   window.isSecureContext = true;
+  const storage = options.storage ?? new Map();
+  window.sessionStorage = {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)};
   window.supabase = {createClient: (...args) => server.createClient ? server.createClient(...args) : server.client};
   const sensor = {requestPermission: async () => { server.events.push('permission'); return 'granted'; }};
   if (code.startsWith('s_') || options.entry || options.search?.includes('participant_flow=1')) window.DeviceMotionEvent = sensor;
   const sandbox = {
     window, URL, URLSearchParams, Blob, crypto, AbortController,
     indexedDB: options.indexedDB ?? new IDBFactory(),
-    navigator: {locks: options.locks ?? lockManager()},
+    navigator: {locks: options.locks ?? lockManager(), clipboard: options.clipboard},
     document: {getElementById: node, querySelector: () => node('wheel'),
       createElementNS: () => new Element(), createElement: () => new Element(), head: new Element()},
     performance: {now: () => now},
@@ -104,8 +107,10 @@ function page(code, server, options = {}) {
     ? ['config','game','input','main']
     : options.instructions
       ? ['public-config','supabase','data','session','config','experiment','game-instructions']
+    : options.reward
+      ? ['public-config','supabase','session','reward-code']
     : options.researchEntry
-      ? ['public-config','supabase','data','session','config','experiment','research-consent']
+      ? ['public-config','supabase','data','session','config','experiment','recruitment-source','research-consent']
       : options.entry
       ? ['public-config','supabase','data','session','config','experiment','participate']
       : ['public-config','supabase','data','session','config','experiment','game','input','main','save-test'];

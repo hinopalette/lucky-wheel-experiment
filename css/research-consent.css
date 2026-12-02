@@ -100,3 +100,5 @@
 .research-consent button { max-width: none; font-size: calc(16px - 2pt); }
 .research-consent button:disabled { background: #e0e3e7; color: #555; cursor: default; }
 #researchConsentStatus:empty { display: none; }
+
+.research-consent form[hidden], #researchSourceStatus:empty { display: none; }

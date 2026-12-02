@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>報酬受け取り用コード</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/research-consent.css">
+  <link rel="stylesheet" href="css/reward-code.css">
+</head>
+<body>
+<header class="research-consent-header">
+  <h1>報酬受け取り用コード</h1>
+</header>
+<main class="research-consent reward-code">
+  <p id="rewardStatus" role="status">参加情報を確認しています。</p>
+  <button id="retryRewardCode" type="button" hidden>もう一度確認する</button>
+  <section id="rewardDetails" hidden>
+    <h2>実験へのご参加ありがとうございました。</h2>
+    <p>クラウドワークスで報酬を受け取るために、以下のコードをコピーし、クラウドワークスの指定された回答欄に入力してください。</p>
+    <label for="rewardCode">報酬受け取り用コード</label>
+    <input id="rewardCode" type="text" readonly spellcheck="false" autocomplete="off">
+    <button id="copyRewardCode" type="button">コードをコピーする</button>
+    <p id="copyRewardStatus" role="status"></p>
+    <p>報酬：55円</p>
+    <p>報酬の受け取りについては、クラウドワークスに掲載した報酬体系とその配布方法に従ってください。</p>
+  </section>
+</main>
+<script src="js/public-config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/session.js"></script>
+<script src="js/reward-code.js"></script>
+</body>
+</html>

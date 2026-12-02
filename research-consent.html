@@ -56,7 +56,7 @@
 
       <h3>7. あなたの費用負担</h3>
       <p>本研究への参加にあたり、参加費等をお支払いいただく必要はありません。ただし、実験への参加に伴うインターネット通信費等は、ご自身の負担となります。</p>
-      <p>なお、本研究への参加に対する謝礼はございません。また、実験中のゲームで獲得する報酬はゲーム内のみのものであり、実際の金銭や物品等が提供されるものではありません。</p>
+      <p id="researchRewardExplanation" hidden><span id="researchRewardSentence">なお、本研究への参加に対する謝礼はございません。</span>また、実験中のゲームで獲得する報酬はゲーム内のみのものであり、実際の金銭や物品等が提供されるものではありません。</p>
 
       <h3>8. その他</h3>
       <p>本研究について、ご意見やご質問等がございましたら、下記の連絡先までお気軽にお問い合わせください。</p>
@@ -74,7 +74,8 @@
 
   <hr>
 
-  <form id="researchConsentForm" autocomplete="off">
+  <p id="researchSourceStatus" role="status"></p>
+  <form id="researchConsentForm" autocomplete="off" hidden>
     <p id="consentInstructions">以上の説明をお読みいただき、本研究への協力に同意される場合は、下記チェックボックスを選択の上、次に進んでください。</p>
     <fieldset aria-labelledby="consentInstructions">
       <label><input type="checkbox" required>18〜29歳の日本語話者である</label>
@@ -82,7 +83,7 @@
       <label><input type="checkbox" required>周囲の目を気にせず、スマートフォンを自由に操作できる環境である</label>
       <label><input type="checkbox" required>研究協力に同意する</label>
     </fieldset>
-    <p><strong>下のボタンを押すと、実験が開始します。</strong></p>
+    <p id="researchConsentStartNote"><strong>下のボタンを押すと、実験が開始します。</strong></p>
     <button type="submit" disabled>実験を開始する</button>
     <p id="researchConsentStatus" role="status"></p>
   </form>
@@ -93,6 +94,7 @@
 <script src="js/session.js"></script>
 <script src="js/config.js"></script>
 <script src="js/experiment.js"></script>
+<script src="js/recruitment-source.js"></script>
 <script src="js/research-consent.js"></script>
 </body>
 </html>

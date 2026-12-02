@@ -20,9 +20,9 @@ window.TestSession = (() => {
   }
 
   async function progress() {
-    const value = await window.TestConnection.rpc(window.ParticipantFlowEnabled
+    const value = await window.TestConnection.rpc(window.ParticipantFlowEnabled && !window.ResearchConsentEnabled
       ? "get_flow_test_progress" : "get_my_progress");
-    if (value.registered && value.run_mode !== "test") {
+    if (value.registered && value.run_mode !== "test" && !window.ResearchConsentEnabled) {
       throw new Error("保存テストはtestモードの参加者だけが利用できます。");
     }
     return value;
@@ -38,6 +38,14 @@ window.TestSession = (() => {
       throw new Error("サーバーの割当条件がテスト条件と一致しません。");
     }
     return value;
+  }
+
+  async function enrollResearch(source) {
+    return window.TestConnection.rpc("enroll_research_participant", {
+      p_consent_given: true,
+      p_consent_version: window.SaveTestConfig.consentVersion,
+      p_recruitment_source: source
+    });
   }
 
   async function enrollRandom() {
@@ -77,5 +85,5 @@ window.TestSession = (() => {
     // 次の明示的な「テスト参加者を準備」操作まで新しい匿名ユーザーを作らない。
   }
 
-  return { getUser, signIn, progress, enroll, enrollRandom, switchParticipant, lockPage };
+  return { getUser, signIn, progress, enroll, enrollRandom, enrollResearch, switchParticipant, lockPage };
 })();

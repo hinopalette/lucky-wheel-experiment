@@ -24,8 +24,11 @@ async function main() {
     console.log('PASS SQL: eight-slot balance, registration retries, fixed progress, enrollment closed/live/ownership gates');
     await db.exec(read('supabase/migrations/202611280003_participant_code.sql'));
 
+    await db.exec(read('supabase/migrations/202612020001_recruitment_and_reward_codes.sql'));
+
     const fields = {
-      get_flow_test_progress:[],get_my_progress:[],begin_game:[],
+      get_flow_test_progress:[],get_my_progress:[],begin_game:[],get_my_reward_code:[],
+      enroll_research_participant:['p_consent_given','p_consent_version','p_recruitment_source'],
       enroll_flow_test_participant:['p_consent_given','p_consent_version'],
       enroll_test_participant:['p_consent_given','p_consent_version','p_condition_code'],
       submit_game:['p_submission_id','p_raw_data','p_app_version','p_client_game_completed_at','p_client_upload_started_at']
@@ -61,14 +64,14 @@ async function main() {
               const keys=fields[name],values=keys.map(key=>key==='p_raw_data'?JSON.stringify(params[key]):params[key]);
               const result=await db.query(`select public.${name}(${keys.map((_,i)=>`$${i+1}`).join(',')}) as result`,values);
               await db.exec('commit');
-              if(name==='enroll_flow_test_participant' && server.failEnrollAfter) {
+              if(['enroll_flow_test_participant','enroll_research_participant'].includes(name) && server.failEnrollAfter) {
                 server.failEnrollAfter=false;throw new Error('simulated enrollment response loss');
               }
               if(name==='begin_game' && server.failBeginAfter) {
                 server.failBeginAfter=false;throw new Error('simulated begin response loss');
               }
               if(name==='submit_game' && server.fail==='after') {server.fail=null;throw new Error('simulated response loss');}
-              return {data:server.override&&name==='get_flow_test_progress'?server.override:result.rows[0].result,error:null};
+              return {data:server.override&&['get_flow_test_progress','get_my_progress'].includes(name)?server.override:result.rows[0].result,error:null};
             } catch(error) {await db.exec('rollback');throw error;}
           })};}
         };
@@ -288,8 +291,26 @@ async function main() {
     assert.equal(server.events.length, previewEvents);
     console.log('PASS four instruction previews and invalid preview, with no Supabase operations');
 
+    const unauthenticatedReward = page('wrong', browser(), {
+      reward:true,search:'?source=crowdworks&participant_id=00000000-0000-0000-0000-000000000000'
+    });
+    await until(()=>unauthenticatedReward.node('rewardStatus').textContent.includes('同じブラウザ'));
+    assert.equal(unauthenticatedReward.node('rewardCode').value, '');
+    await unauthenticatedReward.close();
+
     const priorEvents = server.events.length;
-    const entry = page('wrong',server,{researchEntry:true,indexedDB:idb,locks});
+    const unknown = page('wrong', server, {researchEntry:true, search:'?source=invalid'});
+    await until(()=>unknown.node('researchSourceStatus').textContent.includes('募集経路を確認できません'));
+    assert.equal(unknown.node('researchConsentForm').hidden, true);
+    await unknown.close();
+    const sourceStorage = new Map();
+    const initial = page('wrong',server,{researchEntry:true, search:'?source=crowdworks',storage:sourceStorage});
+    await until(()=>!initial.node('researchConsentForm').hidden);
+    assert.match(initial.node('researchRewardSentence').textContent, /クラウドワークス/);
+    await initial.close();
+    const entry = page('wrong',server,{researchEntry:true,indexedDB:idb,locks,search:'',storage:sourceStorage});
+    await until(()=>!entry.node('researchConsentForm').hidden);
+    assert.match(entry.node('researchRewardSentence').textContent, /クラウドワークス/);
     const form = entry.node('researchConsentForm');
     const start = entry.node('researchStart');
     const checks = form.querySelectorAll();
@@ -317,7 +338,7 @@ async function main() {
     await until(()=>!!entry.window.redirected);
     assert.equal(entry.window.redirected,'game-instructions.html');
     assert.equal(start.disabled,true);
-    assert.deepEqual(server.events.slice(priorEvents),['signIn','enroll_flow_test_participant','get_flow_test_progress']);
+    assert.deepEqual(server.events.slice(priorEvents),['signIn','enroll_research_participant','get_my_progress']);
     await entry.close();
     await transition;
 
@@ -325,7 +346,7 @@ async function main() {
       instructions:true, indexedDB:idb, locks, search:'?condition=wrong'
     });
     await until(()=>instructions.node('gameInstructionsContent').hidden === false);
-    const eventsBeforeGame = ['signIn','enroll_flow_test_participant','get_flow_test_progress','get_flow_test_progress'];
+    const eventsBeforeGame = ['signIn','enroll_research_participant','get_my_progress','get_my_progress'];
     assert.deepEqual(server.events.slice(priorEvents), eventsBeforeGame);
     let navigations = 0;
     const assign = instructions.window.location.assign;
@@ -340,6 +361,7 @@ async function main() {
     await until(()=>game.window.SaveTest.ready);
     const researchParticipantId = (await game.window.TestSession.getUser()).id;
     const assignedCode = game.run('conditionCode');
+    await assert.rejects(game.window.TestConnection.rpc('get_my_reward_code'), /unavailable/);
     server.fail = 'before';
     await play(game,assignedCode);
     assert.equal(game.node('questionnaireStatus').textContent,'データを保存しています…');
@@ -361,7 +383,9 @@ async function main() {
     assert.equal(retry.node('questionnaireRetry').hidden,true);
     await retry.close();
 
-    const savedConsent = page('wrong',server,{researchEntry:true,indexedDB:idb,locks});
+    const savedConsent = page('wrong',server,{researchEntry:true,indexedDB:idb,locks,search:'?source=snowball'});
+    await until(()=>!savedConsent.node('researchConsentForm').hidden);
+    assert.match(savedConsent.node('researchRewardSentence').textContent, /クラウドワークス/);
     const savedForm = savedConsent.node('researchConsentForm');
     for (const check of savedForm.querySelectorAll()) check.checked = true;
     await savedForm.emit('change');
@@ -383,9 +407,35 @@ async function main() {
     assert.equal(survey.origin + survey.pathname,'https://utokyoeducation.qualtrics.com/jfe/form/SV_4IqyZUU7iZdBKVE');
     assert.equal(survey.searchParams.get('participant_id'),researchParticipantId);
     assert.equal(survey.searchParams.get('condition'),assignedCode);
+    assert.equal(survey.searchParams.get('recruitment_source'),'crowdworks');
     assert.equal(server.events.length,eventsBeforeSurvey);
     await restored.close();
 
+    const rewardCode = await restored.window.TestConnection.rpc('get_my_reward_code');
+    assert.match(rewardCode, /^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    assert.equal(await restored.window.TestConnection.rpc('get_my_reward_code'), rewardCode);
+    let copied;
+    const clipboard = {writeText: async code => { copied = code; }};
+    for (let reload = 0; reload < 2; reload++) {
+      const reward = page('wrong', server, {reward:true,clipboard,search:'?source=snowball&participant_id=wrong'});
+      await until(()=>reward.node('rewardCode').value === rewardCode);
+      await reward.node('copyRewardCode').emit('click');
+      assert.equal(copied, rewardCode);
+      await reward.close();
+    }
+    const review = await db.query(
+      'select * from experiment_private.recruitment_reward_review where reward_code = $1', [rewardCode]);
+    assert.equal(review.rows[0].participant_id, researchParticipantId);
+    assert.equal(review.rows[0].game_saved, true);
+    assert.equal(review.rows[0].reward_explanation_version, 'v1');
+    assert.equal(review.rows[0].reward_explanation_kind, 'crowdworks');
+    assert.ok(review.rows[0].reward_code_issued_at);
+    assert.equal(review.rows[0].experiment_status, 'game_saved');
+    await assert.rejects(db.query(
+      "update public.participants set recruitment_source = 'snowball' where participant_id = $1",
+      [researchParticipantId]), /immutable/);
+    const retryWithOtherSource = await restored.window.TestSession.enrollResearch('snowball');
+    assert.equal(retryWithOtherSource.recruitment_source, 'crowdworks');
     const savedProgress = await db.query('select * from public.participants where participant_id = $1',[researchParticipantId]);
     const { condition_code, input_type, reward_certainty, run_mode, app_version, game_schema_version } = savedProgress.rows[0];
     server.override = {registered:true, condition_code, input_type, reward_certainty, run_mode,
@@ -395,6 +445,35 @@ async function main() {
     assert.equal(missing.node('questionnaireButton').disabled,true);
     assert.equal(missing.window.redirected,undefined);
     await missing.close();
+    assert.equal(savedProgress.rows[0].questionnaire_completed_at, null);
+    assert.equal(savedProgress.rows[0].debrief_display_received_at, null);
+
+    async function enrollAndSave(source) {
+      const participant = browser(), storage = new IDBFactory();
+      const consent = page('wrong',participant,{
+        researchEntry:true,indexedDB:storage,search:`?source=${source}`
+      });
+      await until(()=>!consent.node('researchConsentForm').hidden);
+      const form = consent.node('researchConsentForm');
+      for (const check of form.querySelectorAll()) check.checked = true;
+      await form.emit('change');
+      const transition = form.emit('submit',{preventDefault() {}});
+      await until(()=>!!consent.window.redirected);
+      await consent.close();
+      await transition;
+      const game = page('wrong',participant,{...researchGameOptions,indexedDB:storage,locks:lockManager()});
+      await until(()=>game.window.SaveTest.ready);
+      await play(game,game.run('conditionCode'));
+      await until(()=>!game.node('questionnaireButton').disabled);
+      await game.close();
+      return game.window.TestConnection;
+    }
+    const snowball = await enrollAndSave('snowball');
+    await assert.rejects(snowball.rpc('get_my_reward_code'), /unavailable/);
+    await db.exec("update experiment_private.experiment_settings set run_mode = 'live' where id");
+    const otherCrowdworks = await enrollAndSave('crowdworks');
+    assert.notEqual(await otherCrowdworks.rpc('get_my_reward_code'), rewardCode);
+    console.log('PASS reward code ownership, uniqueness, saved game gate, stable code and no questionnaire status update');
     console.log('PASS research consent and Qualtrics: save gating, retry, reload, server parameters, missing ID, and single navigation');
 
   } finally {await db.close();}

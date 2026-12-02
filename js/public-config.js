@@ -4,6 +4,7 @@
 const experimentParams = new URLSearchParams(window.location.search);
 window.ResearchConsentEnabled = window.location.pathname?.endsWith("/research-consent.html") === true ||
   window.location.pathname?.endsWith("/game-instructions.html") === true ||
+  window.location.pathname?.endsWith("/reward-code.html") === true ||
   (experimentParams.get("participant_flow") === "1" && experimentParams.get("research_consent") === "1");
 window.ParticipantFlowEnabled = window.ResearchConsentEnabled ||
   window.location.pathname?.endsWith("/participate.html") === true ||
