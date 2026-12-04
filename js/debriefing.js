@@ -3,9 +3,11 @@
 (() => {
   const status = document.getElementById("debriefingRewardStatus");
   const retry = document.getElementById("retryDebriefingReward");
+  const hint = document.getElementById("debriefingRewardHint");
   const reward = document.getElementById("goToRewardCode");
 
   async function checkRecruitmentSource() {
+    hint.hidden = true;
     reward.hidden = true;
     retry.hidden = true;
     status.textContent = "参加情報を確認しています。";
@@ -17,7 +19,9 @@
         return;
       }
       status.textContent = "";
-      reward.hidden = progress.recruitment_source !== "crowdworks";
+      const showReward = progress.recruitment_source === "crowdworks";
+      hint.hidden = !showReward;
+      reward.hidden = !showReward;
     } catch {
       status.textContent = "参加情報を確認できませんでした。通信を確認し、もう一度お試しください。";
       retry.hidden = false;

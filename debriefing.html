@@ -37,6 +37,13 @@
       border-radius: 6px;
       background: #eef5fc;
     }
+    #debriefingRewardHint {
+      color: #b42318;
+      font-weight: bold;
+    }
+
+    #goToRewardCode { background-color: #b42318; }
+
     .debriefing button[hidden], #debriefingRewardStatus:empty { display: none; }
   </style>
 </head>
@@ -45,6 +52,7 @@
   <h1>研究へのご協力ありがとうございました</h1>
 </header>
 <main class="research-consent debriefing">
+  <p id="debriefingRewardHint" hidden>報酬受け取り画面に遷移するには、ページを下までスクロールしてください</p>
   <p>以上で実験・アンケートは終了です。<br>
     以下、本研究の詳しい目的と実験の仕組みについてご説明します。</p>
 
@@ -90,11 +98,11 @@
 
   <p>改めまして、貴重なお時間を割いて本研究にご協力いただき、誠にありがとうございました。</p>
 
+  <button id="goToRewardCode" type="button" hidden>報酬受け取り用コードを確認する</button>
   <p class="debriefing-end">これですべての実験は終了です。<br>
     このページを閉じていただいて構いません。</p>
   <p id="debriefingRewardStatus" role="status"></p>
   <button id="retryDebriefingReward" type="button" hidden>参加情報をもう一度確認する</button>
-  <button id="goToRewardCode" type="button" hidden>報酬受け取り用コードを確認する</button>
 </main>
 <script src="js/public-config.js"></script>
 <script src="js/supabase.js"></script>
