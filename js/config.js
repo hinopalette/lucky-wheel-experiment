@@ -8,7 +8,7 @@ const CONDITIONS = {
   t_uc: { id: "touch_uncertain", inputType: "touch", rewardCertainty: "uncertain" }
 };
 
-let conditionCode = window.ParticipantFlowEnabled ? null :
+let conditionCode = window.LiveExperiment || window.ParticipantFlowEnabled ? null :
   new URLSearchParams(window.location.search).get("condition") ?? "s_c";
 
 let condition = Object.prototype.hasOwnProperty.call(CONDITIONS, conditionCode)

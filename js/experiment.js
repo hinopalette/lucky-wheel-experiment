@@ -10,8 +10,8 @@ window.ExperimentFlow = (() => {
   function validate(progress) {
     if (!progress.registered) return;
     const assigned = CONDITIONS[progress.condition_code];
-    if ((progress.run_mode !== "test" &&
-         !(window.ResearchConsentEnabled && progress.run_mode === "live")) ||
+    if ((window.LiveExperiment ? progress.run_mode !== "live" :
+         progress.run_mode !== "test" && !(window.ResearchConsentEnabled && progress.run_mode === "live")) ||
         progress.app_version !== window.SaveTestConfig.appVersion ||
         progress.game_schema_version !== 2 || !assigned ||
         assigned.inputType !== progress.input_type ||

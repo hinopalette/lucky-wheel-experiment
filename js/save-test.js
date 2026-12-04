@@ -63,6 +63,10 @@ window.SaveTest = (() => {
       showState("確認が必要です", "参加情報を確認できません。ページを再読み込みしてください。");
       return;
     }
+    if (!window.QuestionnaireUrl) {
+      showState("確認が必要です", "ゲームは終了しました。データは保存済みです。アンケートの準備状況を研究担当者にご確認ください。");
+      return;
+    }
     const url = new URL(window.QuestionnaireUrl);
     url.searchParams.set("participant_id", id);
     url.searchParams.set("condition", code);

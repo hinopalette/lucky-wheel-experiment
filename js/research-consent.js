@@ -33,6 +33,7 @@
       if (registered || !allChecked()) throw new Error("参加情報を再確認するため、ページを再読み込みしてください。");
       if (source === "unknown") throw new Error("募集元から案内された参加用リンクを開いてください。");
       await window.TestData.checkStorage();
+      if (!window.QuestionnaireUrl) throw new Error("実験の参加受付は準備中です。");
       await window.TestSession.signIn();
       progress = await window.TestSession.enrollResearch(source);
     }

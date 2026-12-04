@@ -2,6 +2,11 @@
 
 // 正式な同意画面はSTEP 6で作成する。この入口はtest限定RPCだけを使う。
 (() => {
+  if (window.LiveExperiment) {
+    window.location.replace("research-consent.html");
+    return;
+  }
+
   const message = document.getElementById("flowMessage");
   const info = document.getElementById("flowInfo");
   const consentArea = document.getElementById("flowConsentArea");

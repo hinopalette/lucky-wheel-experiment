@@ -87,7 +87,7 @@ function page(code, server, options = {}) {
   window.sessionStorage = {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)};
   window.supabase = {createClient: (...args) => server.createClient ? server.createClient(...args) : server.client};
   const sensor = {requestPermission: async () => { server.events.push('permission'); return 'granted'; }};
-  if (code.startsWith('s_') || options.entry || options.search?.includes('participant_flow=1')) window.DeviceMotionEvent = sensor;
+  if (options.live || code.startsWith('s_') || options.entry || options.search?.includes('participant_flow=1')) window.DeviceMotionEvent = sensor;
   const sandbox = {
     window, URL, URLSearchParams, Blob, crypto, AbortController,
     indexedDB: options.indexedDB ?? new IDBFactory(),
@@ -121,9 +121,18 @@ function page(code, server, options = {}) {
       ? ['public-config','supabase','data','session','config','experiment','participate']
       : ['public-config','supabase','data','session','config','experiment','game','input','main','save-test'];
   for (const file of files) {
-    const source = options.baseline
+    let source = options.baseline
       ? require('node:child_process').execFileSync('git',['show',`HEAD:js/${file}.js`],{encoding:'utf8'})
       : read(`js/${file}.js`);
+    if (file === 'public-config') {
+      // ネットワークを使わず、旧テスト入口と本番入口を個別に検証する。
+      if (!options.live) {
+        source = source.replace('runMode: "live"', 'runMode: "test"')
+          .replaceAll('zwowswljqvrmeeagppva', 'qklfmjnvlpzgukuuysxz')
+          .replace('gradthesis-consent-v1', 'step4-save-test-v1')
+          .replace('gradthesis-live-v1', 'step4-save-test-v1');
+      }
+    }
     vm.runInContext(source, context, {filename: `js/${file}.js`});
   }
   return {context,window,node,logs,timers,run: source => vm.runInContext(source,context),

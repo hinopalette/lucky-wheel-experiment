@@ -5,6 +5,126 @@ const {dependency,read,page,play,until,lockManager} = require('./step4.test.cjs'
 const {PGlite} = dependency('@electric-sql/pglite');
 const {IDBFactory} = dependency('fake-indexeddb');
 
+async function testLive(db, browser) {
+  const opts = {live:true};
+  const legacy = page('t_c', browser(), {...opts,entry:true,search:'?save_test=1&condition=t_c'});
+  assert.equal(legacy.window.redirected,'research-consent.html');
+  assert.equal(legacy.window.SaveTestEnabled,false);
+  await legacy.close();
+
+  const unopened = browser();
+  const oldGame = page('t_c', unopened, {...opts,search:'?save_test=1&condition=t_c'});
+  await until(()=>oldGame.window.redirected === 'research-consent.html');
+  assert.equal(oldGame.run('condition'), null);
+  assert.equal(oldGame.node('startButton').disabled, true);
+  await oldGame.close();
+
+  const preview = page('t_c', unopened, {...opts,instructions:true,search:'?preview=1&condition=t_c'});
+  await until(()=>preview.window.redirected === 'research-consent.html');
+  assert.equal(preview.node('gameInstructionsContent').hidden, true);
+  await preview.close();
+
+  const sharedServer = browser();
+  const sharedIDB = new IDBFactory();
+  const heldLocks = [];
+  const locks = {request: async (key, options, callback) => {
+    heldLocks.push(key);
+    return callback({name:key});
+  }};
+  const testPage = page('t_c',sharedServer,{reward:true,indexedDB:sharedIDB,locks});
+  const testAuth = await testPage.window.TestSession.signIn();
+  const oldStoragePage = page('t_c',sharedServer,{researchEntry:true,indexedDB:sharedIDB,locks});
+  const dummy = {submissionId:'legacy-test',participantId:testAuth.id,parameters:{}};
+  await oldStoragePage.window.TestData.persist(dummy);
+  const liveStoragePage = page('t_c',sharedServer,{...opts,researchEntry:true,indexedDB:sharedIDB,locks});
+  assert.equal(await liveStoragePage.window.TestSession.getUser(),null);
+  assert.equal((await oldStoragePage.window.TestData.listPending()).length,1);
+  assert.equal((await liveStoragePage.window.TestData.listPending()).length,0);
+  const testLock = oldStoragePage.window.TestSession.lockPage(async()=>{});
+  const liveLock = liveStoragePage.window.TestSession.lockPage(async()=>{});
+  assert.equal(new Set(heldLocks).size,2);
+  await oldStoragePage.close();
+  await liveStoragePage.close();
+  await testPage.close();
+  await Promise.all([testLock,liveLock]);
+
+  const settings = (await db.query('select * from experiment_private.experiment_settings')).rows[0];
+  assert.equal(settings.run_mode,'live');
+  assert.equal(settings.enrollment_open,false);
+  assert.equal(settings.app_version,'gradthesis-live-v1');
+  const closed = page('t_c', unopened, {...opts, researchEntry:true});
+  await closed.window.TestSession.signIn();
+  await assert.rejects(closed.window.TestSession.enrollResearch('crowdworks'),/Enrollment is closed/);
+  await closed.close();
+  await db.exec("update experiment_private.experiment_settings set enrollment_open=true where id");
+  const counts = {};
+  for (let index = 0; index < 8; index++) {
+    const source = index % 2 ? 'snowball' : 'crowdworks';
+    const server = browser();
+    const indexedDB = new IDBFactory();
+    const entry = page('t_c',server,{...opts,researchEntry:true,indexedDB,search:`?source=${source}&condition=t_c`});
+    await entry.window.TestSession.signIn();
+    const assigned = await entry.window.TestSession.enrollResearch(source);
+    const uid = assigned.participant_id;
+    const code = assigned.condition_code;
+    counts[code]=(counts[code]??0)+1;
+    assert.equal(assigned.recruitment_source,source);
+    const repeat = await entry.window.TestSession.enrollResearch(source === 'snowball' ? 'crowdworks' : 'snowball');
+    assert.equal(repeat.condition_code, code);
+    assert.equal(repeat.recruitment_source,source);
+    await assert.rejects(entry.window.TestConnection.rpc('get_my_reward_code'), /unavailable/);
+    await entry.close();
+
+    const gameOpts = {...opts,indexedDB,search:'?condition=wrong&save_test=1&preview=1'};
+    const game = page('t_c',server,gameOpts);
+    await until(()=>game.window.SaveTest.ready);
+    assert.equal(game.run('conditionCode'),code);
+    // 最初の1件は送信に失敗させ、再読み込み後に同じデータを再送する。
+    if (index === 0) server.fail = 'before';
+    await play(game,code);
+    const goal = index === 0 ? '保存失敗' : '保存成功';
+    await until(()=>game.node('saveTestHeading').textContent.includes(goal));
+    await game.close();
+    const resumed = page('t_c',server,gameOpts);
+    if (index === 0) {
+      await until(()=>resumed.node('saveTestHeading').textContent.includes('未送信'));
+      const forged = JSON.parse(JSON.stringify(server.requests[0]));
+      forged.p_raw_data.summary.condition = 'wrong';
+      server.fail = null;
+      await assert.rejects(resumed.window.TestConnection.rpc('submit_game',forged), /condition/i);
+      await resumed.node('questionnaireRetry').emit('click');
+      assert.deepEqual(server.requests[0],server.requests.at(-1));
+    }
+    await until(()=>!resumed.node('questionnaireButton').disabled);
+    assert.equal(resumed.node('startButton').disabled,true);
+    assert.equal((await resumed.window.TestConnection.rpc('begin_game')).may_start,false);
+    assert.equal(resumed.node('resultModal').classList.contains('visible'),false);
+    await resumed.node('questionnaireButton').emit('click');
+    const survey = new URL(resumed.window.redirected);
+    assert.equal(survey.origin + survey.pathname,'https://utokyoeducation.qualtrics.com/jfe/form/SV_4IqyZUU7iZdBKVE');
+    assert.equal(survey.searchParams.get('recruitment_source'),source);
+    assert.equal(survey.searchParams.get('participant_id'),uid);
+    assert.equal(survey.searchParams.get('condition'),code);
+    if (source === 'crowdworks') {
+      const reward = await resumed.window.TestConnection.rpc('get_my_reward_code');
+      assert.equal(await resumed.window.TestConnection.rpc('get_my_reward_code'),reward);
+      const row = await db.query('select participant_id from experiment_private.recruitment_reward_review where reward_code=$1',[reward]);
+      assert.equal(row.rows[0].participant_id,uid);
+    } else {
+      await assert.rejects(resumed.window.TestConnection.rpc('get_my_reward_code'), /unavailable/);
+    }
+    await resumed.close();
+  }
+  assert.deepEqual(counts,{s_c:2,s_uc:2,t_c:2,t_uc:2});
+  const physical = (await db.query('select count(*)::int as games, count(distinct condition_code)::int as conditions from public.game_records')).rows[0];
+  assert.deepEqual(physical,{games:8,conditions:4});
+  await assert.rejects(db.exec('set role authenticated; select * from public.participants'),/permission denied/);
+  await db.exec('reset role');
+  await assert.rejects(db.exec('set role authenticated; select * from experiment_private.reward_codes'),/permission denied/);
+  await db.exec('reset role');
+  console.log('PASS live fixture: closed enrollment, production routes, eight balanced assignments, tamper rejection, save/retry, no replay, private data, reward lookup and Qualtrics embedded data');
+}
+
 async function main() {
   const db = new PGlite();
   let queue = Promise.resolve();
@@ -18,13 +138,18 @@ async function main() {
       create schema auth; create table auth.users(id uuid primary key,is_anonymous boolean,created_at timestamptz,updated_at timestamptz);
       create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
       grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
-    for (const file of ['migrations/202611280001_schema.sql','migrations/202611280002_rpc.sql',
-      'test_support/01_enroll_test_participant.sql','test_support/03_participant_flow.sql',
-      'tests/07_participant_flow.sql','test_support/02_open_save_test.sql']) await db.exec(read(`supabase/${file}`));
-    console.log('PASS SQL: eight-slot balance, registration retries, fixed progress, enrollment closed/live/ownership gates');
+    const live = process.argv.includes('--live');
+    for (const file of ['migrations/202611280001_schema.sql','migrations/202611280002_rpc.sql']) {
+      await db.exec(read(`supabase/${file}`));
+    }
+    if (!live) {
+      for (const file of ['test_support/01_enroll_test_participant.sql','test_support/03_participant_flow.sql',
+        'tests/07_participant_flow.sql','test_support/02_open_save_test.sql']) await db.exec(read(`supabase/${file}`));
+      console.log('PASS SQL: eight-slot balance, registration retries, fixed progress, enrollment closed/live/ownership gates');
+    }
     await db.exec(read('supabase/migrations/202611280003_participant_code.sql'));
-
     await db.exec(read('supabase/migrations/202612020001_recruitment_and_reward_codes.sql'));
+    if (live) await db.exec(read('supabase/setup_live.sql'));
 
     const fields = {
       get_flow_test_progress:[],get_my_progress:[],begin_game:[],get_my_reward_code:[],
@@ -80,6 +205,10 @@ async function main() {
       };
       server.uid = () => [...sessions.values()][0]?.user.id;
       return server;
+    }
+    if (live) {
+      await testLive(db, browser);
+      return;
     }
     const openEntry = (server,opts={}) => page('wrong',server,{entry:true,...opts});
     const openGame = (server,opts={}) => page('wrong',server,{search:'?participant_flow=1&condition=wrong&save_test=1',...opts});

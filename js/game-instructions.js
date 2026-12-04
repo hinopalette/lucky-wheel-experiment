@@ -59,7 +59,7 @@
   });
 
   const params = new URLSearchParams(window.location.search);
-  if (params.get("preview") === "1") {
+  if (!window.LiveExperiment && params.get("preview") === "1") {
     const previewCode = params.get("condition");
     if (Object.prototype.hasOwnProperty.call(CONDITIONS, previewCode)) {
       show(CONDITIONS[previewCode], "index.html?condition=" + previewCode);
