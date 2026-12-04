@@ -11,7 +11,6 @@ window.SaveTest = (() => {
   let memoryEnvelope = null;
   let finishedGame = null;
   let pendingEnvelope = null;
-  let modalShown = false;
   let canVerifyDuplicate = false;
   let tabLockHeld = false;
   let questionnaireUrl = null;
@@ -26,7 +25,7 @@ window.SaveTest = (() => {
   const duplicateButton = document.getElementById("duplicateSaveButton");
   const newButton = document.getElementById("newTestParticipantButton");
   const progressLink = document.getElementById("participantProgressLink");
-  const questionnaireActions = document.getElementById("questionnaireActions");
+  const questionnaireModal = document.getElementById("questionnaireModal");
   const questionnaireStatus = document.getElementById("questionnaireStatus");
   const questionnaireRetry = document.getElementById("questionnaireRetry");
   const questionnaireButton = document.getElementById("questionnaireButton");
@@ -50,14 +49,14 @@ window.SaveTest = (() => {
   function showState(label, text) {
     heading.textContent = `${randomFlow ? "参加フローテスト" : "保存テスト"}・${label}`;
     message.textContent = text;
-    if (researchFlow && !questionnaireActions.hidden) {
-      questionnaireStatus.textContent = text;
+    if (researchFlow) {
+      questionnaireStatus.textContent = text.startsWith("ゲームは終了しました。")
+        ? text : `ゲームは終了しました。\n${text}`;
     }
     updateButtons();
   }
 
   function showQuestionnaireReady() {
-    questionnaireActions.hidden = false;
     const { participant_id: id, condition_code: code } = participant;
     if (typeof id !== "string" || !id.trim() ||
         !Object.prototype.hasOwnProperty.call(CONDITIONS, code)) {
@@ -70,14 +69,14 @@ window.SaveTest = (() => {
     url.searchParams.set("recruitment_source", participant.recruitment_source ?? "unknown");
     questionnaireUrl = url.href;
     showState("保存成功", "ゲームは終了しました。\n下のボタンからアンケートにお進みください。");
-    questionnaireButton.hidden = false;
     questionnaireButton.disabled = false;
   }
 
-  function restoreResult() {
-    questionnaireActions.hidden = false;
-    resultModal.classList.add("visible");
-    onModalShown();
+  function showEndScreen() {
+    panel.hidden = true;
+    gameApp.inert = true;
+    questionnaireModal.classList.add("visible");
+    questionnaireStatus.focus();
   }
 
   function showParticipant() {
@@ -153,7 +152,7 @@ window.SaveTest = (() => {
         if (value.participant_id !== pendingEnvelope.participantId) {
           throw new Error("未送信データと参加登録が一致しません。");
         }
-        restoreResult();
+        showEndScreen();
         showState("未送信データあり", "ゲームデータを再送信してください。");
         return;
       }
@@ -163,7 +162,7 @@ window.SaveTest = (() => {
     if (randomFlow) {
       const route = window.ExperimentFlow.decide(value, false);
       if (researchFlow && route === "questionnaire") {
-        restoreResult();
+        showEndScreen();
         showQuestionnaireReady();
         return;
       }
@@ -259,7 +258,6 @@ window.SaveTest = (() => {
     if (researchFlow && pendingEnvelope && pendingEnvelope.participantId !== participant?.participant_id) {
       throw new Error("未送信データと参加登録が一致しません。");
     }
-    if (researchFlow) questionnaireActions.hidden = false;
     showState("データ送信中", researchFlow
       ? "データを保存しています…"
       : "一時保存した確定済みデータを送信しています。");
@@ -285,15 +283,17 @@ window.SaveTest = (() => {
     } finally {
       busy = false;
       updateButtons();
-      if (modalShown && !researchFlow) panel.hidden = false;
     }
   }
 
-  function onModalShown() {
+  function onRewardDismissed() {
     if (!enabled) return;
-    modalShown = true;
-    panel.open = false;
-    panel.hidden = researchFlow;
+    if (researchFlow) {
+      showEndScreen();
+    } else {
+      panel.open = false;
+      panel.hidden = false;
+    }
   }
 
   async function switchParticipant() {
@@ -314,7 +314,8 @@ window.SaveTest = (() => {
     if (researchFlow) {
       questionnaireRetry.addEventListener("click", () => act(savePending));
       questionnaireButton.addEventListener("click", () => {
-        if (!questionnaireUrl || questionnaireButton.disabled) return;
+        if (!questionnaireModal.classList.contains("visible") ||
+            !questionnaireUrl || questionnaireButton.disabled) return;
         questionnaireButton.disabled = true;
         window.location.assign(questionnaireUrl);
       });
@@ -342,7 +343,7 @@ window.SaveTest = (() => {
   }
 
   return { enabled, get ready() { return ready; }, beginGame, onGameReady,
-    captureFinishedGame, onModalShown, initialize };
+    captureFinishedGame, onRewardDismissed, initialize };
 })();
 
 window.SaveTest.initialize();

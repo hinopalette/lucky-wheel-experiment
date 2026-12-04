@@ -108,11 +108,12 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 結果ポップアップ -->
 <div class="modal"
      id="resultModal"
+     tabindex="-1"
      role="dialog"
      aria-modal="true"
      aria-labelledby="resultTitle">
 
-  <div class="modal-content">
+  <div class="modal-content" id="rewardCard">
     <h2 id="resultTitle">
       Congratulations!
     </h2>
@@ -125,11 +126,16 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
     <img class="reward-image"
          src="assets/coke.png"
          alt="コーラ">
-  
-    <div id="questionnaireActions" class="questionnaire-actions" hidden>
-      <p id="questionnaireStatus" aria-live="polite"></p>
+  </div>
+  <button id="continueFromReward" type="button" disabled>画面をタップして続ける</button>
+</div>
+
+<div id="questionnaireModal" class="modal" role="dialog" aria-modal="true" aria-label="ゲーム終了">
+  <div class="modal-content">
+    <div class="questionnaire-actions">
+      <p id="questionnaireStatus" tabindex="-1" aria-live="polite"></p>
       <button id="questionnaireRetry" type="button" hidden>再送信</button>
-      <button id="questionnaireButton" type="button" hidden disabled>アンケートに進む</button>
+      <button id="questionnaireButton" type="button" disabled>アンケートに進む</button>
     </div>
   </div>
 </div>

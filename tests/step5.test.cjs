@@ -365,19 +365,35 @@ async function main() {
     await assert.rejects(game.window.TestConnection.rpc('get_my_reward_code'), /unavailable/);
     server.fail = 'before';
     await play(game,assignedCode);
-    assert.equal(game.node('questionnaireStatus').textContent,'データを保存しています…');
+    assert.equal(game.node('questionnaireStatus').textContent,'ゲームは終了しました。\nデータを保存しています…');
+    assert.equal(game.node('questionnaireModal').classList.contains('visible'),false);
+    if (assignedCode.endsWith('_c')) {
+      game.renderFrame();
+      game.renderFrame();
+    }
+    game.timers[0]();
+    assert.equal(game.node('resultModal').classList.contains('visible'),true);
+    assert.equal(game.node('questionnaireModal').classList.contains('visible'),false);
     await until(()=>game.node('saveTestHeading').textContent.includes('保存失敗'));
     assert.equal(game.node('questionnaireButton').disabled,true);
     assert.equal(game.node('questionnaireRetry').hidden,false);
     await game.node('questionnaireButton').emit('click');
     assert.equal(game.window.redirected,undefined);
+    const rewardModal = game.node('resultModal');
+    await rewardModal.emit('animationend',{animationName:'reward-pop'});
+    const clickContinue = {target:game.node('continueFromReward'),detail:0};
+    await Promise.all([rewardModal.emit('click', clickContinue), rewardModal.emit('click', clickContinue)]);
+    assert.equal(rewardModal.classList.contains('visible'),false);
+    assert.equal(game.node('questionnaireModal').classList.contains('visible'),true);
+    assert.match(game.node('questionnaireStatus').textContent,/再送信してください/);
     await game.close();
 
     const retry = page('wrong',server,researchGameOptions);
     await until(()=>retry.node('saveTestHeading').textContent.includes('未送信'));
     assert.equal(retry.node('startButton').disabled,true);
-    assert.equal(retry.node('questionnaireButton').hidden,true);
-    assert.equal(retry.node('resultModal').classList.contains('visible'),true);
+    assert.equal(retry.node('questionnaireButton').disabled,true);
+    assert.equal(retry.node('resultModal').classList.contains('visible'),false);
+    assert.equal(retry.node('questionnaireModal').classList.contains('visible'),true);
     server.fail = null;
     await retry.node('questionnaireRetry').emit('click');
     assert.equal(retry.node('questionnaireButton').disabled,false);
@@ -398,7 +414,8 @@ async function main() {
     const restored = page('wrong',server,researchGameOptions);
     await until(()=>!restored.node('questionnaireButton').disabled);
     assert.equal(restored.node('startButton').disabled,true);
-    assert.equal(restored.node('resultModal').classList.contains('visible'),true);
+    assert.equal(restored.node('resultModal').classList.contains('visible'),false);
+    assert.equal(restored.node('questionnaireModal').classList.contains('visible'),true);
     const eventsBeforeSurvey = server.events.length;
     const surveyNavigations = [];
     restored.window.location.assign = url => surveyNavigations.push(new URL(url));
@@ -502,6 +519,19 @@ async function main() {
       await until(()=>game.window.SaveTest.ready);
       await play(game,game.run('conditionCode'));
       await until(()=>!game.node('questionnaireButton').disabled);
+      if (game.run('conditionCode').endsWith('_c')) {
+        game.renderFrame();
+        game.renderFrame();
+      }
+      game.timers[0]();
+      assert.equal(game.node('questionnaireModal').classList.contains('visible'),false);
+      await game.node('questionnaireButton').emit('click');
+      assert.equal(game.window.redirected,undefined);
+      const modal = game.node('resultModal');
+      await modal.emit('animationend',{animationName:'reward-pop'});
+      await modal.emit('click',{target:game.node('continueFromReward'),detail:0});
+      assert.equal(game.node('questionnaireModal').classList.contains('visible'),true);
+      assert.match(game.node('questionnaireStatus').textContent,/下のボタンからアンケート/);
       await game.close();
       return participant;
     }

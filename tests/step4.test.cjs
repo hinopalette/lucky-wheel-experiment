@@ -17,10 +17,11 @@ class Element {
     this.hidden = false; this.checked = false; this.open = true; this.style = {};
     const classes = new Set();
     this.attributes = {}; this.listeners = new Map();
-    this.classList = {add: name => classes.add(name), contains: name => classes.has(name)};
+    this.classList = {add: name => classes.add(name), contains: name => classes.has(name), remove: name => classes.delete(name)};
     this.parentElement = {hidden:false};
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  focus() {}
   appendChild() {}
   addEventListener(type, callback) {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
@@ -63,8 +64,7 @@ function page(code, server, options = {}) {
     node('retryDebriefingReward').hidden = true;
   }
   if (options.instructions) node('gameInstructionsContent').hidden = true;
-  node('questionnaireActions').hidden = true;
-  node('questionnaireButton').hidden = true;
+  node('continueFromReward').disabled = true;
   node('questionnaireButton').disabled = true;
   if (options.researchEntry) {
     const form = node('researchConsentForm');
@@ -284,6 +284,26 @@ async function main() {
       }
       assert.equal(app.timers.length,1);
       app.timers[0]();
+      assert.equal(app.node('saveTestPanel').hidden,true);
+      const reward = app.node('resultModal');
+      const continueButton = app.node('continueFromReward');
+      const pointer = {isPrimary:true, button:0, pointerId:1};
+      const click = {target:reward, detail:1};
+      await reward.emit('pointerdown', pointer);
+      await reward.emit('click', click);
+      assert.equal(reward.classList.contains('visible'),true);
+      await reward.emit('animationend', {animationName:'reward-pop'});
+      await reward.emit('pointerup', pointer);
+      await reward.emit('click', click);
+      assert.equal(reward.classList.contains('visible'),true);
+      if (code.startsWith('s_')) {
+        await reward.emit('pointerdown', pointer);
+        await reward.emit('pointerup', pointer);
+        await reward.emit('click', click);
+      } else {
+        await reward.emit('click', {target:continueButton,detail:0});
+      }
+      assert.equal(reward.classList.contains('visible'),false);
       assert.equal(app.node('saveTestPanel').hidden,false);
       await app.close();
       if (code === 's_c') {
@@ -424,19 +444,17 @@ async function main() {
     await next.close();
     console.log('PASS participant code: deleted number is not reused');
 
-    // 接続なしの従来動作と比較する。追加2項目以外の集計・最終角度を照合する。
+    // 同じ入力イベントと時刻で確定ログ全体と最終角度を照合する。
     for(const code of ['s_c','t_c','s_uc','t_uc']) {
       const original=page(code,server,{baseline:true});
       const updated=page(code,server);
       const before=await play(original,code),after=await play(updated,code);
-      const {firstGestureLatencyMs,cumulativeAngleDeg,...summary}=after.summary;
-      const {firstGestureLatencyMs:oldLatency,cumulativeAngleDeg:oldAngle,...oldSummary}=before.summary;
-      assert.deepEqual(summary,oldSummary);
+      assert.deepEqual(after,before);
       assert.equal(updated.run('currentAngle'),original.run('currentAngle'));
       assert.equal(updated.run('angularVelocity'),original.run('angularVelocity'));
       await original.close();await updated.close();
     }
-    console.log('PASS regression: existing summary, pointer angle, inertia and finish timing in all conditions');
+    console.log('PASS regression: exact game log, pointer angle, inertia and finish timing in all conditions');
   } finally {await db.close();}
 }
 module.exports = {dependency, read, page, play, until, lockManager};

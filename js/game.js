@@ -53,6 +53,48 @@ const startButton =
 const resultModal =
   document.getElementById("resultModal");
 
+const rewardCard = document.getElementById("rewardCard");
+const continueFromReward = document.getElementById("continueFromReward");
+const gameApp = document.getElementById("gameApp");
+
+let rewardPointer = null;
+let rewardTap = false;
+
+function enableRewardContinue() {
+  if (resultModal.classList.contains("visible")) continueFromReward.disabled = false;
+}
+
+resultModal.addEventListener("animationend", event => {
+  if (event.animationName === "reward-pop") enableRewardContinue();
+});
+resultModal.addEventListener("animationcancel", event => {
+  if (event.animationName === "reward-pop") enableRewardContinue();
+});
+resultModal.addEventListener("pointerdown", event => {
+  rewardTap = false;
+  rewardPointer = !continueFromReward.disabled && event.isPrimary && event.button === 0
+    ? event.pointerId : null;
+});
+resultModal.addEventListener("pointerup", event => {
+  rewardTap = rewardPointer !== null && rewardPointer === event.pointerId;
+  rewardPointer = null;
+});
+resultModal.addEventListener("pointercancel", () => {
+  rewardPointer = null;
+  rewardTap = false;
+});
+resultModal.addEventListener("click", event => {
+  const activatedButton = event.target === continueFromReward && event.detail === 0;
+  const canContinue = !continueFromReward.disabled && (rewardTap || activatedButton);
+  rewardTap = false;
+  if (!canContinue) return;
+
+  continueFromReward.disabled = true;
+  resultModal.classList.remove("visible");
+  gameApp.inert = false;
+  window.SaveTest?.onRewardDismissed();
+});
+
 const debug =
   document.getElementById("debug");
 
@@ -415,7 +457,18 @@ function finishGame() {
     setTimeout(() => {
       resultModal.classList.add("reward-reveal");
       resultModal.classList.add("visible");
-      window.SaveTest?.onModalShown();
+      gameApp.inert = true;
+      resultModal.focus();
+      if (reducedMotion?.matches) {
+        enableRewardContinue();
+      } else {
+        // アニメーションイベントが届かない場合も案内から先に進めるようにする。
+        setTimeout(() => {
+          const animation = rewardCard.getAnimations?.()
+            .find(item => item.animationName === "reward-pop");
+          if (!animation || animation.playState === "finished") enableRewardContinue();
+        }, 650);
+      }
     }, REWARD_REVEAL_DELAY_MS);
   };
   if (condition.rewardCertainty === "certain") {
