@@ -218,6 +218,37 @@ function recordStateSample(now, source) {
 }
 
 
+const gestureGlow = document.getElementById("gestureGlow");
+const gestureRipple = document.getElementById("gestureRipple");
+const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let glowAnimation;
+let rippleAnimation;
+
+function playGestureFeedback() {
+  if (!gestureGlow?.animate || !gestureRipple?.animate) return;
+
+  if (!glowAnimation) {
+    glowAnimation = gestureGlow.animate([{ opacity: 0.55 }, { opacity: 0 }], {
+      duration: 120, easing: "ease-out"
+    });
+  } else {
+    glowAnimation.currentTime = 0;
+    glowAnimation.play();
+  }
+
+  if (reducedMotion?.matches) {
+    rippleAnimation?.cancel();
+  } else if (!rippleAnimation) {
+    rippleAnimation = gestureRipple.animate([
+      { transform: "scale(1)", opacity: 0.6 },
+      { transform: "scale(1.18)", opacity: 0 }
+    ], { duration: 200, easing: "ease-out" });
+  } else {
+    rippleAnimation.currentTime = 0;
+    rippleAnimation.play();
+  }
+}
+
 // ==================================
 // ShakeとTouchに共通の有効入力登録
 // ==================================
@@ -257,6 +288,7 @@ function registerGesture(now) {
   recordStateSample(now, "gesture");
 
   updateDebug();
+  playGestureFeedback();
 }
 
 
@@ -330,6 +362,8 @@ function finishGame() {
   // 終了処理で角速度を0にする前の状態を残す。
   recordStateSample(finishedAt, "finish");
   gameState = "finished";
+  glowAnimation?.cancel();
+  rippleAnimation?.cancel();
 
   clearInterval(checkTimer);
   clearInterval(debugTimer);
@@ -379,6 +413,7 @@ function finishGame() {
 
   const scheduleResult = () => {
     setTimeout(() => {
+      resultModal.classList.add("reward-reveal");
       resultModal.classList.add("visible");
       window.SaveTest?.onModalShown();
     }, REWARD_REVEAL_DELAY_MS);

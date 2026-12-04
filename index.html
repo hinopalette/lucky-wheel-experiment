@@ -60,6 +60,11 @@ content="width=device-width, initial-scale=1, viewport-fit=cover">
               stroke="#f4b93d"
               stroke-width="2"/>
 
+      <g class="gesture-feedback" aria-hidden="true">
+        <circle id="gestureGlow" cx="150" cy="137" r="111" stroke-width="4"/>
+        <circle id="gestureRipple" cx="150" cy="137" r="111" stroke-width="2"/>
+      </g>
+
       <!-- 終了時だけ表示する。SVGの描画順により針の背面に配置 -->
       <g id="rewardLogos" visibility="hidden" pointer-events="none">
         <image id="cokeLogo" href="assets/coke-logo.png"
