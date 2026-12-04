@@ -68,7 +68,7 @@
     if (source !== "unknown") {
       if (source === "crowdworks") {
         document.getElementById("researchRewardSentence").textContent =
-          "クラウドワークスに掲載した報酬体系とその配布方法に従う。";
+          "研究参加の謝礼については、クラウドワークスに掲載した報酬体系とその配布方法に従います。";
       }
       document.getElementById("researchRewardExplanation").hidden = false;
     }
