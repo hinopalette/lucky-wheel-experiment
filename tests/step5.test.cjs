@@ -53,6 +53,7 @@ async function main() {
           rpc(name,params) {return {abortSignal:()=>serial(async()=>{
             const uid=sessions.get(storage)?.user.id;
             server.events.push(name);
+            if(name==='get_my_progress' && server.failProgress) throw new Error('simulated offline');
             if(name==='submit_game') {
               server.requests.push(JSON.parse(JSON.stringify(params)));
               if(server.fail==='before') throw new Error('simulated offline');
@@ -411,6 +412,42 @@ async function main() {
     assert.equal(server.events.length,eventsBeforeSurvey);
     await restored.close();
 
+    const openDebriefing = (client, search) => page('wrong', client, {debriefing:true,search});
+    const disconnected = browser();
+    const noSession = openDebriefing(disconnected, '?source=crowdworks');
+    await until(()=>noSession.node('debriefingRewardStatus').textContent.includes('同じブラウザ'));
+    assert.equal(noSession.node('goToRewardCode').hidden, true);
+    assert.deepEqual(disconnected.events, []);
+    await noSession.close();
+
+    server.failProgress = true;
+    const debriefing = openDebriefing(server, '?source=snowball&participant_id=wrong');
+    assert.equal(debriefing.node('goToRewardCode').hidden, true);
+    await until(()=>!debriefing.node('retryDebriefingReward').hidden);
+    server.failProgress = false;
+    await debriefing.node('retryDebriefingReward').emit('click');
+    await until(()=>!debriefing.node('goToRewardCode').hidden);
+    await debriefing.node('goToRewardCode').emit('click');
+    assert.equal(debriefing.window.redirected, 'reward-code.html');
+    await debriefing.close();
+    const reloadedDebriefing = openDebriefing(server, '');
+    await until(()=>!reloadedDebriefing.node('goToRewardCode').hidden);
+    await reloadedDebriefing.close();
+
+    const legacyBrowser = browser();
+    const legacyPage = openDebriefing(legacyBrowser, '');
+    await until(()=>legacyPage.node('debriefingRewardStatus').textContent.includes('同じブラウザ'));
+    await legacyPage.window.TestSession.signIn();
+    const legacy = await legacyPage.window.TestConnection.rpc('enroll_flow_test_participant', {
+      p_consent_given:true, p_consent_version:'step4-save-test-v1'
+    });
+    assert.equal(legacy.recruitment_source, 'unknown');
+    await legacyPage.close();
+    const unknownDebriefing = openDebriefing(legacyBrowser, '?source=crowdworks');
+    await until(()=>unknownDebriefing.node('debriefingRewardStatus').textContent === '');
+    assert.equal(unknownDebriefing.node('goToRewardCode').hidden, true);
+    await unknownDebriefing.close();
+
     const rewardCode = await restored.window.TestConnection.rpc('get_my_reward_code');
     assert.match(rewardCode, /^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
     assert.equal(await restored.window.TestConnection.rpc('get_my_reward_code'), rewardCode);
@@ -466,13 +503,21 @@ async function main() {
       await play(game,game.run('conditionCode'));
       await until(()=>!game.node('questionnaireButton').disabled);
       await game.close();
-      return game.window.TestConnection;
+      return participant;
     }
     const snowball = await enrollAndSave('snowball');
-    await assert.rejects(snowball.rpc('get_my_reward_code'), /unavailable/);
+    const snowballDebriefing = openDebriefing(snowball, '?source=crowdworks');
+    await until(()=>snowballDebriefing.node('debriefingRewardStatus').textContent === '');
+    assert.equal(snowballDebriefing.node('goToRewardCode').hidden, true);
+    await assert.rejects(snowballDebriefing.window.TestConnection.rpc('get_my_reward_code'), /unavailable/);
+    await snowballDebriefing.close();
+    console.log('PASS debriefing: saved source, reload, retry, reward navigation and no sign-in without a session');
     await db.exec("update experiment_private.experiment_settings set run_mode = 'live' where id");
     const otherCrowdworks = await enrollAndSave('crowdworks');
-    assert.notEqual(await otherCrowdworks.rpc('get_my_reward_code'), rewardCode);
+    const otherDebriefing = openDebriefing(otherCrowdworks, '');
+    await until(()=>!otherDebriefing.node('goToRewardCode').hidden);
+    assert.notEqual(await otherDebriefing.window.TestConnection.rpc('get_my_reward_code'), rewardCode);
+    await otherDebriefing.close();
     console.log('PASS reward code ownership, uniqueness, saved game gate, stable code and no questionnaire status update');
     console.log('PASS research consent and Qualtrics: save gating, retry, reload, server parameters, missing ID, and single navigation');
 

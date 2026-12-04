@@ -37,6 +37,7 @@
       border-radius: 6px;
       background: #eef5fc;
     }
+    .debriefing button[hidden], #debriefingRewardStatus:empty { display: none; }
   </style>
 </head>
 <body>
@@ -91,6 +92,13 @@
 
   <p class="debriefing-end">これですべての実験は終了です。<br>
     このページを閉じていただいて構いません。</p>
+  <p id="debriefingRewardStatus" role="status"></p>
+  <button id="retryDebriefingReward" type="button" hidden>参加情報をもう一度確認する</button>
+  <button id="goToRewardCode" type="button" hidden>報酬受け取り用コードを確認する</button>
 </main>
+<script src="js/public-config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/session.js"></script>
+<script src="js/debriefing.js"></script>
 </body>
 </html>

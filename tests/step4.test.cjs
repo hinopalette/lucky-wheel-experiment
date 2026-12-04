@@ -58,6 +58,10 @@ function page(code, server, options = {}) {
     if (!nodes.has(id)) nodes.set(id, new Element());
     return nodes.get(id);
   };
+  if (options.debriefing) {
+    node('goToRewardCode').hidden = true;
+    node('retryDebriefingReward').hidden = true;
+  }
   if (options.instructions) node('gameInstructionsContent').hidden = true;
   node('questionnaireActions').hidden = true;
   node('questionnaireButton').hidden = true;
@@ -75,7 +79,7 @@ function page(code, server, options = {}) {
   let nextFrame = null;
   const logs = [];
   const window = new Element();
-  window.location = {pathname: options.reward ? '/reward-code.html' : options.instructions ? '/game-instructions.html' : options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
+  window.location = {pathname: options.debriefing ? '/debriefing.html' : options.reward ? '/reward-code.html' : options.instructions ? '/game-instructions.html' : options.researchEntry ? '/research-consent.html' : options.entry ? '/participate.html' : '/index.html',
     search: options.search ?? `?condition=${code}${options.connected ? '&save_test=1' : ''}`,
     reload() { window.reloaded = true; }, assign(url) {window.redirected=url;}, replace(url) {window.redirected=url;}};
   window.isSecureContext = true;
@@ -107,6 +111,8 @@ function page(code, server, options = {}) {
     ? ['config','game','input','main']
     : options.instructions
       ? ['public-config','supabase','data','session','config','experiment','game-instructions']
+    : options.debriefing
+      ? ['public-config','supabase','session','debriefing']
     : options.reward
       ? ['public-config','supabase','session','reward-code']
     : options.researchEntry
